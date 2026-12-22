@@ -8,8 +8,6 @@ def slot(im,x,y,w,h):                # hide the gap left by the stand-in tile
   m=np.zeros(im.shape[:2],'uint8');m[int(y):int(y+h),int(x):int(x+w)]=255;return cv2.inpaint(im,m,5,cv2.INPAINT_TELEA)
 if 'plates' in sys.argv:
   a,b=r(D+'/full/plate-a.png')[...,:3],r(D+'/full/plate-b.png')[...,:3];W('plate',a,84);W('calm',split(a,b),84)
-  f=r(D+'/full/finish.png')[...,:3];H,Wd=f.shape[:2];f=slot(f,.369*Wd,.873*H,.262*Wd,.024*H);W('finish',f,84)
-  t=r(D+'/full/tongs.png');W('tongs',t,88)
 if 'frames' in sys.argv:
   n=46;cols=6;A=[];B=[]
   for i in range(n):

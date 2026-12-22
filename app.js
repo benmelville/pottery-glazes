@@ -796,20 +796,26 @@ async function startDip() {
   say($("dip-note"), `<p>${real ? `It comes out as your real tile, number ${esc(real.tile)}.` : `The finished tile is an estimate made by AI from your own photos${look.rough ? ". This glaze hasn't been measured on this clay, so its colour may shift" : `, with the colour adjusted for ${esc(clay)}`}. Real glazes react in the kiln and can look very different.`}</p>
     ${open ? `<a class="other" href="#tile-${esc(open.tile)}">Open tile ${esc(open.tile)}</a>` : ""}`);
   if (!real && own) $("dip-note").firstChild.textContent = "The finished tile is made by AI, by painting the glaze from your photo onto a bare tile. Open the tile to see your real one.";
-  if (dipCanvas.width && !calm.matches) {
+  let wait = 0;
+  if (dipScene && !calm.matches) {
     const last = Object.assign(document.createElement("canvas"), { width: dipCanvas.width, height: dipCanvas.height, className: "last" });
     last.getContext("2d").drawImage(dipCanvas, 0, 0);
+    last.style.background = getComputedStyle($("dipstage")).backgroundColor;
     $("dipstage").querySelector(".last")?.remove();
     $("dipstage").append(last);
-    last.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: "ease", fill: "forwards" }).finished.then(() => last.remove(), () => last.remove());
+    const swap = { duration: 340, easing: "cubic-bezier(.7, 0, .1, 1)", fill: "forwards" };
+    last.animate([{ transform: "none" }, { transform: "translateY(-101%)" }], swap).finished.then(() => last.remove(), () => last.remove());
+    dipCanvas.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { ...swap, fill: "none" });
+    wait = 260;
   }
   dipScene = scene(look, await set);
   if (turn !== dipping) return;
-  const began = performance.now(), length = calm.matches ? 0 : DIP.end;
+  $("dipper").style.cssText = fieldOf((real || own || t).color);
+  const began = performance.now() + wait, length = calm.matches ? 0 : DIP.end;
   const tick = now => {
     if (turn !== dipping || state.view !== "dip") return;
-    const at = Math.min(now - began, length);
-    dipScene(calm.matches ? DIP.end : Math.max(at, 0));
+    const at = Math.max(0, Math.min(now - began, length));
+    dipScene(calm.matches ? DIP.end : at);
     if (at < length) return void requestAnimationFrame(tick);
     if (real) { $("dipstamp").textContent = "Your real tile"; $("dipstamp").classList.add("real"); }
     dipScene.done = true;
@@ -817,17 +823,18 @@ async function startDip() {
   requestAnimationFrame(tick);
 }
 
-const DIP = { down: 600, under: 2000, up: 3000, out: 4700, fire: 6500, end: 7600 };
+// One move, no pauses: drop, hit, launch, land. Times in milliseconds.
+const DIP = { hit: 300, deep: 500, go: 600, end: 1500 };
 // Where things are in the rendered pictures, as fractions of their size, and the frames of moving glaze.
-const SET = { ratio: 1.2, water: .6443, unit: .0886, floor: .8927, box: [.285, .48, .43, .285], cols: 6, first: 850, step: 125, frames: 46, size: 5.2, high: .55 };
+const SET = { ratio: 1.2, water: .6443, unit: .0886, box: [.285, .48, .43, .285], cols: 6, first: 850, step: 125, frames: 46, size: 5.2, zoom: 1.45, at: .72 };
 let set = null;
-const loadSet = () => set ||= Promise.all(["plate", "calm", "finish", "tongs", "shine", "body"].map(n => picture(`photos/dip/${n}.webp`)))
-  .then(([plate, calm, finish, tongs, shine, body]) => ({ plate, calm, finish, tongs, shine, body }))
+const loadSet = () => set ||= Promise.all(["plate", "calm", "shine", "body"].map(n => picture(`photos/dip/${n}.webp`)))
+  .then(([plate, calm, shine, body]) => ({ plate, calm, shine, body }))
   .catch(err => { set = null; throw err; });
 
 function scene({ after, before, edge }, pics) {
   const g = dipCanvas.getContext("2d"), fresh = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
-  const TW = 448, TH = 560, tile = fresh(TW, TH), k = tile.getContext("2d"), film = fresh(TW, TH), f = film.getContext("2d");
+  const TW = 512, TH = 640, tile = fresh(TW, TH), k = tile.getContext("2d"), film = fresh(TW, TH), f = film.getContext("2d");
   const part = (a, b, t) => Math.min(1, Math.max(0, (t - a) / (b - a))), ease = x => x * x * (3 - 2 * x);
   const [x0, y0, x1, y1] = edge.box, low = Math.min(...edge.y), line = edge.y.reduce((a, b) => a + b) / edge.y.length;
 
@@ -907,93 +914,62 @@ function scene({ after, before, edge }, pics) {
     f.globalCompositeOperation = "destination-in"; f.drawImage(coatShape, 0, 0);
   };
 
+  const blur = document.createElement("canvas"), bc = blur.getContext("2d");
+  const launch = p => 1 - (1 - p) ** 4;
+
   return t => {
     const r = dipCanvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2), W = r.width, H = r.height;
     if (!W) return;
     const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
-    if (dipCanvas.width !== pw || dipCanvas.height !== ph) { dipCanvas.width = pw; dipCanvas.height = ph; }
-    // Fill the space with the picture, keeping the bucket in the middle.
-    const PH = Math.max(H, W / SET.ratio), PW = PH * SET.ratio, unit = SET.unit * PH, cx = PW / 2;
-    g.setTransform(dpr, 0, 0, dpr, dpr * (W - PW) / 2, dpr * (H - PH) * .8);
-    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
-    const fired = ease(part(DIP.fire, DIP.end, t));
+    for (const c of [dipCanvas, blur]) if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.globalAlpha = 1; g.clearRect(0, 0, W, H);
 
-    if (fired < 1) {
-      g.drawImage(room, 0, 0, PW, PH);
-      const at = (t - SET.first) / SET.step;
+    // The camera sits close, kicks on the hit, then follows the tile up until the studio is gone.
+    const kick = t > DIP.hit ? .045 * Math.exp((DIP.hit - t) / 130) : 0;
+    const PH = Math.max(H, W / SET.ratio / 1.2) * SET.zoom * (1 + kick), PW = PH * SET.ratio, unit = SET.unit * PH, cx = W / 2;
+    const cam = launch(part(DIP.go, DIP.end, t)) * H * 1.35, still = H * SET.at, top = still - SET.water * PH + cam, water = still + cam;
+    if (top < H) {
+      const left = cx - PW / 2;
+      g.drawImage(room, left, top, PW, PH);
+      // The rendered ripples, played at the speed of this move.
+      const reel = t < DIP.hit ? 0 : t < DIP.go ? 950 + (t - DIP.hit) * 6 : 3150 + (t - DIP.go) * 3.2, at = (reel - SET.first) / SET.step;
       if (at > 0 && at < SET.frames - 1) {
-        const n = Math.floor(at), [bx, by, bw, bh] = SET.box, inn = Math.min(1, at * 2, (SET.frames - 1 - at) / 4);
-        g.globalAlpha = inn; g.drawImage(frame(n), bx * PW, by * PH, bw * PW, bh * PH);
-        g.globalAlpha = inn * (at - n); g.drawImage(frame(n + 1), bx * PW, by * PH, bw * PW, bh * PH);
+        const n = Math.floor(at), [bx, by, bw, bh] = SET.box, inn = Math.min(1, at * 2);
+        for (const [m, o] of [[n, inn], [n + 1, inn * (at - n)]]) { g.globalAlpha = o; g.drawImage(frame(m), left + bx * PW, top + by * PH, bw * PW, bh * PH); }
         g.globalAlpha = 1;
       }
-
-      const up = 1 - ease(part(DIP.down, DIP.under, t)) + ease(part(DIP.up, DIP.out, t)), size = SET.size * unit;
-      const water = SET.water * PH, deep = (line - y0) * size + unit * .03, tip = water - SET.high * unit * up + deep * (1 - up);
-      const coat = part(DIP.under, DIP.up - 200, t), sway = Math.sin(t / 620) * .004 * Math.min(1, up * 1.2);
-      k.globalCompositeOperation = "source-over"; k.globalAlpha = 1;
-      k.clearRect(0, 0, TW, TH); k.drawImage(before, 0, 0, TW, TH);
-      if (coat) { wetCoat(1 - .6 * part(DIP.out, DIP.fire, t), t); k.globalAlpha = coat; k.drawImage(film, 0, 0); k.globalAlpha = 1; }
-      // Shade it to sit in the room: light from the left, darker near the glaze.
-      k.globalCompositeOperation = "source-atop";
-      const shade = k.createLinearGradient(TW * x1, 0, TW * x0, 0);
-      shade.addColorStop(0, "rgba(255,246,230,.1)"); shade.addColorStop(.5, "rgba(30,24,20,.04)"); shade.addColorStop(1, "rgba(30,24,20,.3)");
-      k.fillStyle = shade; k.fillRect(0, 0, TW, TH);
-
-      g.save();
-      const wave = Math.sin(t / 130) * unit * .012;
-      g.beginPath(); g.rect(0, -PH, PW, PH + water - unit * .02 + wave); g.ellipse(cx, water - unit * .02 + wave, unit * 1.9, unit * .035, 0, 0, Math.PI); g.clip();
-      g.translate(cx, 0); g.rotate(sway);
-      g.save(); g.translate(-(.5 - (x0 + x1) / 2) * -size * .8, tip - (.5 - y0) * size); g.rotate(Math.PI);
-      g.drawImage(tile, -size * .4, -size / 2, size * .8, size); g.restore();
-      const foot = tip - (y1 - y0) * size, sprite = SET.water * PH - (SET.high + 3.98 - 2.8) * unit;
-      const up1 = foot - sprite + unit * .1;
-      g.drawImage(pics.tongs, 0, 0, pics.tongs.naturalWidth, 4, -cx, up1 - unit, PW, unit + 1);
-      g.drawImage(pics.tongs, -cx, up1, PW, PH);
-      g.restore();
-
-      // A line of dark where the tile meets the glaze, then a thread of glaze that thins to drops.
-      const wide = (x1 - x0) * size * .8 * .42;
-      if (tip > water) {
-        const s = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-        s.addColorStop(0, "rgba(0,0,0,.34)"); s.addColorStop(1, "rgba(0,0,0,0)");
-        g.save(); g.translate(cx, water + unit * .03); g.scale(wide * 1.12, unit * .12); g.fillStyle = s; g.fillRect(-1, -1, 2, 2); g.restore();
-      }
-      const pour = (px, a, b, thin, held = true) => {
-        if (b <= a || thin <= .3) return;
-        const s = g.createLinearGradient(px - thin, 0, px + thin, 0);
-        g.save(); g.beginPath();
-        const round = Math.min(thin, (b - a) / 2), neck = held ? thin * 1.5 : thin * .1;
-        g.moveTo(px - neck, a - 1); g.bezierCurveTo(px - thin * .62, a + (b - a) * .2, px - thin * .7, b - round * 2.2, px - thin, b - round);
-        g.bezierCurveTo(px - thin, b + round * .33, px + thin, b + round * .33, px + thin, b - round);
-        g.bezierCurveTo(px + thin * .7, b - round * 2.2, px + thin * .62, a + (b - a) * .2, px + neck, a - 1); g.closePath(); g.clip();
-        g.drawImage(dot, px - thin * 3, a - 4, thin * 6, b - a + 8);
-        s.addColorStop(0, "rgba(255,255,255,.12)"); s.addColorStop(.3, "rgba(255,255,255,.42)"); s.addColorStop(.55, "rgba(255,255,255,.1)"); s.addColorStop(1, "rgba(0,0,0,.16)");
-        g.fillStyle = s; g.fillRect(px - thin * 3, a - 4, thin * 6, b - a + 8); g.restore();
-      };
-      if (t > DIP.up && tip < water) {
-        for (const [dx, stop, thick] of [[-.28, 4700, .045], [.24, 4850, .06], [.02, 4560, .036]]) {
-          const left = 1 - part(4200, stop, t);
-          if (left > 0) pour(cx + dx * wide * 2, tip - 1, water, unit * thick * (.35 + left));
-        }
-        // Drops land at the times the rendered ripples start.
-        for (const [dx, land] of [[-.45, 5020], [.5, 5420], [.1, 5950]]) {
-          const px = cx + dx * unit, grow = part(land - 560, land - 150, t), fall = part(land - 150, land, t);
-          if (!grow || fall >= 1) continue;
-          const y = tip + unit * .11 * grow + (water - tip - unit * .11) * fall * fall;
-          pour(px, fall ? y - unit * .2 : tip - 1, y, unit * .055 * (.6 + grow * .4), !fall);
-        }
-      }
     }
 
-    // After the kiln: the finished tile standing on the same table.
-    if (fired > 0) {
-      g.globalAlpha = fired;
-      g.drawImage(pics.finish, 0, 0, PW, PH);
-      const size = Math.min(8.4 * unit, W / .8), base = SET.floor * PH + unit * .06;
-      g.drawImage(after, cx - (x0 + x1) / 2 * size * .8, base - y1 * size, size * .8, size);
-      g.globalAlpha = 1;
+    // The tile: clay going in, wet coming out, fired by the time it lands.
+    const coat = part(DIP.deep - 60, DIP.go, t), dry = ease(part(DIP.go + 120, DIP.go + 480, t));
+    k.globalCompositeOperation = "source-over"; k.globalAlpha = 1;
+    k.clearRect(0, 0, TW, TH); k.drawImage(before, 0, 0, TW, TH);
+    if (coat && dry < 1) { wetCoat(1, t * 2); k.globalAlpha = coat; k.drawImage(film, 0, 0); }
+    if (dry) { k.globalAlpha = dry; k.drawImage(after, 0, 0, TW, TH); }
+    k.globalAlpha = 1;
+
+    const small = SET.size * unit, large = Math.min(H * 1.1, W * 1.25), deep = (line - y0) * small + unit * .03;
+    const pose = time => {
+      const p = part(DIP.go, DIP.end, time), e = launch(p), fall = part(0, DIP.hit, time), sink = part(DIP.hit, DIP.deep, time);
+      const tip = time < DIP.hit ? still - (1 - fall ** 1.7) * (still + unit) : still + deep * (1 - (1 - sink) ** 3);
+      const size = small + (large - small) * e, from = tip - (.5 - y0) * small;
+      return { y: from + (H * .5 + (.5 - (y0 + y1) / 2) * large - from) * e, size, turn: Math.PI * (1 - ease(part(.06, .52, p))), lean: (.5 - (x0 + x1) / 2) * size * .8 };
+    };
+    // Real motion blur: the average of where the tile was while the shutter was open.
+    const a = pose(t - 12), z = pose(t), far = Math.abs(a.y - z.y) + Math.abs(a.turn - z.turn) * z.size * .4, count = Math.min(9, 1 + Math.floor(far / 5));
+    const put = (c, o) => { c.save(); c.translate(cx, o.y); c.rotate(o.turn); c.drawImage(tile, o.lean - o.size * .4, -o.size / 2, o.size * .8, o.size); c.restore(); };
+    g.save();
+    if (t < DIP.go + 260) { g.beginPath(); g.rect(0, -H, W, H + water - unit * .02); g.clip(); }
+    if (t >= DIP.end) g.drawImage(after, cx + z.lean - z.size * .4, z.y - z.size / 2, z.size * .8, z.size);
+    else if (count === 1) put(g, z);
+    else {
+      bc.setTransform(dpr, 0, 0, dpr, 0, 0); bc.globalAlpha = 1; bc.clearRect(0, 0, W, H);
+      bc.globalCompositeOperation = "lighter"; bc.globalAlpha = 1 / count;
+      for (let i = 0; i < count; i++) put(bc, pose(t - 12 * i / count));
+      g.drawImage(blur, 0, 0, W, H);
     }
+    g.restore();
   };
 }
 addEventListener("resize", () => { for (const g of [document.querySelector("nav"), $("pairmode")]) if (g.querySelector(".glide")) glide(g); });
