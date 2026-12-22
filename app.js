@@ -74,15 +74,20 @@ const card = t => `<a class="card" href="#tile-${esc(t.tile)}">${plate(t)}
   ${clayLine(t)}
   <span class="foot">Tile ${esc(t.tile)}${t.runs ? `, ${key(t.runs)} movement` : ""}</span></span></a>`;
 
+const wordsOf = q => key(q).split(/\s+/).filter(Boolean);
+function matches(t, words) {
+  const text = key([t.clay, t.bottom, t.top, t.runs, t.notes, t.cone].filter(Boolean).join(" "));
+  return words.every(w => /^#?\d+$/.test(w) && w.replace("#", "") === String(t.tile) || text.includes(w));
+}
+
 function filtered() {
-  const words = key(state.q).split(/\s+/).filter(Boolean);
+  const words = wordsOf(state.q);
   const out = tiles.filter(t => {
     if (state.colour && !coloursOf(t).includes(state.colour)) return false;
     if (state.clay && t.clay !== state.clay) return false;
     if (state.runs && (state.runs === "none" ? t.runs : t.runs !== state.runs)) return false;
     if (state.layers && (state.layers === "layered") !== Boolean(t.top)) return false;
-    const text = key([t.clay, t.bottom, t.top, t.runs, t.notes, t.cone].filter(Boolean).join(" "));
-    return words.every(w => /^#?\d+$/.test(w) && w.replace("#", "") === String(t.tile) || text.includes(w));
+    return matches(t, words);
   });
   const last = t => colourRank.get(t.tile) ?? 9999;
   if (state.sort === "name") out.sort((a, b) => !a.bottom - !b.bottom || nameOf(a).localeCompare(nameOf(b)) || a.tile - b.tile);
@@ -109,10 +114,17 @@ function drawGroup(g) {
   return el;
 }
 
-const row = t => keep("row", t, `<tr data-tile="${esc(t.tile)}"><td><a href="#tile-${esc(t.tile)}">${esc(t.tile)}</a></td>
-  <td>${hasPhoto(t) ? `<img src="${esc(thumb(t))}" alt="" loading="lazy" width="45" height="56">` : ""}</td>
-  ${COLUMNS.slice(1).map(c => `<td>${esc(c[1](t))}</td>`).join("")}</tr>`);
-$("table-head").innerHTML = `<tr><th>Tile #</th><th>Photo</th>${COLUMNS.slice(1).map(c => `<th>${esc(c[0])}</th>`).join("")}</tr>`;
+const coats = n => n == null ? "" : `${esc(n)} ${n === 1 ? "coat" : "coats"}`;
+const row = t => {
+  const under = [t.top && `Top glaze: ${esc(t.top)}${t.topCoats == null ? "" : `, ${coats(t.topCoats)}`}`, t.notes && esc(t.notes)].filter(Boolean);
+  const level = LEVELS.indexOf(t.runs) + 1;
+  return keep("row", t, `<a class="row" href="#tile-${esc(t.tile)}">${plate(t)}
+  <span class="what"><b>${esc(nameOf(t))}</b>${under.map(u => `<small>${u}</small>`).join("")}</span>
+  <span class="on">${CLAY_COLOURS[t.clay] ? clayDot(t.clay) : ""}${esc(t.clay || "No clay recorded")}</span>
+  <span class="how">${[coats(t.bottomCoats), t.cone && `Cone ${esc(t.cone)}`].filter(Boolean).join(", ")}</span>
+  <span class="move">${t.runs ? `${level ? moveDots(level) : ""}<span>${esc(t.runs)}<span class="word"> movement</span></span>` : ""}</span>
+  <span class="no" aria-label="Tile ${esc(t.tile)}">${esc(t.tile)}</span></a>`);
+};
 
 /* Each view keeps its own elements and scroll position. */
 const drawn = {}, places = {};
@@ -121,7 +133,7 @@ function drawView(list, sets) {
   drawn[state.view] = true;
   if (state.view === "tiles") $("view-tiles").replaceChildren(...list.map(t => keep("card", t, card(t))));
   if (state.view === "glazes") $("view-glazes").replaceChildren(...sets.map(drawGroup));
-  if (state.view === "table") $("table-rows").replaceChildren(...list.map(row));
+  if (state.view === "table") $("view-table").replaceChildren(...list.map(row));
 }
 const refresh = () => { for (const v of VIEWS) drawn[v] = false; render(); };
 
@@ -149,12 +161,44 @@ function render() {
     + (narrowed ? `<button type="button" id="clear">Clear filters</button>` : "");
   document.querySelectorAll("nav a").forEach(a => a.hash.slice(1) === state.view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   document.querySelectorAll("#colours button").forEach(b => b.setAttribute("aria-pressed", b.value === state.colour));
-  for (const id of ["clay", "runs", "layers"]) $(id).classList.toggle("on", Boolean(state[id]));
+  drawFilters();
 }
 
-function syncFields() {
-  for (const id of ["q", "clay", "runs", "layers", "sort"]) $(id).value = state[id];
+const syncFields = () => { $("q").value = state.q; };
+
+/* Filter buttons. Each choice has a small picture: the clay's colour, or how far the glaze moves. */
+const clayDot = c => `<i class="dot" style="background:${CLAY_COLOURS[c] || "transparent"}"></i>`;
+const moveDots = n => `<span class="meter" aria-hidden="true">${LEVELS.map((_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
+const coat = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${n > 1 ? '<path d="M4 9h11v11H4z"/><path d="M9 9V4h11v11h-5"/>' : '<path d="M5.500 5.500h13v13h-13z"/>'}</svg>`;
+const FILTERS = {
+  clay: { title: "Clay body", all: "All clays", mark: () => `<span class="dots">${CLAYS.slice(0, 4).map(clayDot).join("")}</span>`, choices: () => CLAYS.map(c => [c, c, clayDot(c)]) },
+  runs: { title: "Movement", all: "All movement", mark: () => moveDots(0), choices: () => [...LEVELS.map((l, i) => [l, `${l} movement`, moveDots(i + 1)]), ["none", "Movement not recorded", moveDots(0)]] },
+  layers: { title: "Layers", all: "All layers", mark: () => coat(2), choices: () => [["single", "Single glaze", coat(1)], ["layered", "With a top glaze", coat(2)]] },
+  sort: { title: "Sort", mark: () => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M4.500 15.500L8 19l3.500-3.500M16 19V5M12.500 8.500L16 5l3.500 3.500"/></svg>', choices: () => [["tile", "Sort by number"], ["name", "Sort by name"], ["colour", "Sort by colour"]] },
+};
+const chevron = '<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>';
+function drawFilters() {
+  for (const [id, f] of Object.entries(FILTERS)) {
+    const chosen = f.choices().find(c => c[0] === state[id]);
+    $(id).innerHTML = `${chosen?.[2] || f.mark()}<span>${esc(chosen ? chosen[1] : f.all)}</span>${chevron}`;
+    $(id).classList.toggle("on", id !== "sort" && Boolean(chosen));
+  }
 }
+
+let menuFor = null;
+const roomy = matchMedia("(min-width: 700px)");
+function openMenu(id) {
+  const f = FILTERS[id], was = state[id], menu = $("menu");
+  menuFor = id;
+  const count = v => { state[id] = v; const n = filtered().length; state[id] = was; return n; };
+  $("menutitle").textContent = f.title;
+  $("options").innerHTML = [...(f.all ? [["", f.all, f.mark()]] : []), ...f.choices()].map(([v, name, mark]) =>
+    `<button type="button" value="${esc(v)}" aria-pressed="${v === was}">${mark ? `<span class="mark">${mark}</span>` : ""}<b>${esc(name)}</b>${id === "sort" ? "" : `<small>${count(v)}</small>`}<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></button>`).join("");
+  const at = $(id).getBoundingClientRect();
+  menu.style.cssText = roomy.matches ? `top:${at.bottom + 8}px;left:${Math.max(12, Math.min(at.left, innerWidth - 352))}px` : "";
+  slideIn(menu);
+}
+function closeMenu() { if (menuFor) { menuFor = null; slideOut($("menu")); } }
 
 /* Tile pages: a row of full-width pages that scrolls sideways natively, so it follows the finger. */
 const deck = $("detail");
@@ -198,6 +242,7 @@ function setNow(i) {
   el.classList.add("now");
   fillNear(i);
   $("sheet").setAttribute("aria-label", nameOf(pages[i]));
+  $("versus").hidden = !hasPhoto(pages[i]);
   $("place").textContent = `${i + 1} of ${pages.length}`;
   $("prev").disabled = i === 0;
   $("next").disabled = i === pages.length - 1;
@@ -223,7 +268,7 @@ deck.addEventListener("scroll", () => {
   setNow(Math.max(0, Math.min(pages.length - 1, Math.round(deck.scrollLeft / deckWidth))));
   clearTimeout(settle1);
   settle1 = setTimeout(() => {
-    if (!sheetOpen) return;
+    if (!sheetOpen || duel) return;
     if (nowTile() !== current()) location.replace(`#tile-${nowTile().tile}`);
     [...deck.children].forEach((p, n) => { if (n !== now) p.scrollTop = 0; });
   }, 180);
@@ -237,16 +282,18 @@ function step(by) {
 }
 
 /* Screens slide in and out: tile pages from the right, the form from below. */
-const MOVES = { sheet: "translateX(100%)", editor: "translateY(100%)" };
+const MOVES = { sheet: "translateX(100%)", editor: "translateY(100%)", menu: "translateY(100%)", duel: "translateY(100%)", picker: "translateY(100%)" };
+const away = el => el.id === "menu" && roomy.matches ? { opacity: 0, transform: "translateY(-6px)" } : { opacity: 1, transform: MOVES[el.id] };
+const HOME = { opacity: 1, transform: "none" };
 function slideIn(el) {
   el.getAnimations().forEach(a => a.cancel());
   if (!el.open) el.showModal();
   el.focus();
-  if (!calm.matches) el.animate([{ transform: MOVES[el.id] }, { transform: "none" }], { duration: 340, easing: EASE });
+  if (!calm.matches) el.animate([away(el), HOME], { duration: el.id === "menu" ? 260 : 340, easing: EASE });
 }
 function slideOut(el) {
   if (calm.matches) return el.close();
-  const a = el.animate([{ transform: "none" }, { transform: MOVES[el.id] }], { duration: 260, easing: EASE, fill: "forwards" });
+  const a = el.animate([HOME, away(el)], { duration: el.id === "menu" ? 180 : 260, easing: EASE, fill: "forwards" });
   a.finished.then(() => { el.close(); a.cancel(); }, () => {});
 }
 
@@ -256,6 +303,9 @@ function closeTile() {
 }
 
 function route() {
+  const pair = location.hash.match(/^#compare-(\d+)-(\d+)$/)?.slice(1).map(n => byTile.get(Number(n)));
+  if (pair?.every(t => t && hasPhoto(t))) return openDuel(pair);
+  if (duel) { duel = null; slideOut($("duel")); }
   const t = current();
   if (t) {
     if (sheetOpen && t === nowTile()) return;
@@ -279,14 +329,134 @@ function route() {
   if (VIEWS.includes(view) && view !== state.view) showView(view);
 }
 
+/* Left and right: two rows of pieces that swipe on their own, with the details lined up below. */
+let duel = null, able = [], duelHere = false, choosing = 0, settle2;
+const sides = [$("side-0"), $("side-1")];
+const hashOf = pair => `#compare-${pair[0].tile}-${pair[1].tile}`;
+function startDuel(t) {
+  const list = tiles.filter(hasPhoto), after = [...list.slice(list.indexOf(t) + 1), ...list];
+  // Start with a different glaze, on the same clay if there is one, so only the glaze changes.
+  const others = after.filter(o => o !== t && key(o.bottom) !== key(t.bottom));
+  duelHere = true;
+  location.hash = hashOf([t, others.find(o => o.clay === t.clay) || others[0] || t]);
+}
+
+function fillSide(n) {
+  const at = able.indexOf(duel[n]);
+  [...sides[n].children].forEach((el, i) => {
+    const near = Math.abs(i - at) <= 2;
+    if (near && !el.firstChild) {
+      const t = able[i];
+      el.classList.toggle("whole", !isCut(t));
+      el.innerHTML = `<img class="low" src="${esc(thumb(t))}" alt="Tile ${esc(t.tile)}, ${esc(nameOf(t))} on ${esc(t.clay)}">`;
+    } else if (!near && el.firstChild) el.replaceChildren();
+    if (i === at && !el.querySelector(".high")) {
+      const high = Object.assign(new Image(), { className: "high", alt: "", src: full(able[i]) });
+      el.append(high);
+      high.decode().then(() => high.classList.add("ready"), () => high.remove());
+    }
+  });
+}
+
+function drawDuel() {
+  duel.forEach((t, n) => {
+    fillSide(n);
+    $(`half-${n}`).style.cssText = fieldOf(t.color);
+    $(`who-${n}`).innerHTML = `<b>${esc(nameOf(t))}</b>${chevron}`;
+    $(`who-${n}`).setAttribute("aria-label", `${nameOf(t)}, tile ${t.tile}. Change the ${n ? "right" : "left"} tile`);
+  });
+  const show = (v, label) => v == null ? "Not recorded" : (label === "Clay Body" ? clayDot(v) : "") + `<span>${esc(v)}</span>` + (label === "Runs/Movement" && LEVELS.includes(v) ? moveDots(LEVELS.indexOf(v) + 1) : "");
+  $("facts").innerHTML = COLUMNS.map(([label, get]) => {
+    const [a, b] = duel.map(get), none = v => v == null ? " none" : "";
+    return `<div class="${a === b ? "same" : ""}"><dd class="a${none(a)}">${show(a, label)}</dd><dt>${esc(label)}</dt><dd class="b${none(b)}">${show(b, label)}</dd></div>`;
+  }).join("");
+}
+
+// Half of an odd screen width is not a whole number, so measure it exactly.
+const wide = s => s.getBoundingClientRect().width;
+function placeSides() {
+  sides.forEach((s, n) => s.scrollTo({ left: able.indexOf(duel[n]) * wide(s), behavior: "instant" }));
+}
+function buildDuel(pair) {
+  able = tiles.filter(hasPhoto);
+  duel = pair;
+  $("duel").classList.remove("close-up");
+  for (const s of sides) s.replaceChildren(...able.map(() => Object.assign(document.createElement("div"), { className: "slide" })));
+  drawDuel();
+  placeSides();
+}
+function openDuel(pair) {
+  if (duel && duel.every((t, n) => t === pair[n])) return;
+  if (!duel) slideIn($("duel"));
+  else if (!calm.matches) sides.forEach(s => s.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" }));
+  buildDuel(pair);
+}
+sides.forEach((s, n) => {
+  let width = 0;
+  s.addEventListener("scroll", () => {
+    if (!duel || wide(s) !== width) return;
+    const t = able[Math.max(0, Math.min(able.length - 1, Math.round(s.scrollLeft / width)))];
+    if (t === duel[n]) return;
+    duel[n] = t;
+    drawDuel();
+    clearTimeout(settle2);
+    settle2 = setTimeout(() => { if (duel) location.replace(hashOf(duel)); }, 220);
+  }, { passive: true });
+  new ResizeObserver(() => { width = wide(s); if (duel && width) placeSides(); }).observe(s);
+  s.addEventListener("click", e => {
+    const r = s.getBoundingClientRect(), on = $("duel").classList.toggle("close-up");
+    if (on) $("duel").style.setProperty("--at", `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`);
+  });
+  $(`who-${n}`).addEventListener("click", () => openPicker(n));
+});
+$("versus").addEventListener("click", () => startDuel(nowTile()));
+$("sidebyside").addEventListener("click", () => startDuel(shown.find(hasPhoto) || tiles.find(hasPhoto)));
+$("swap").addEventListener("click", () => { clearTimeout(settle2); location.replace(hashOf([duel[1], duel[0]])); });
+const leaveDuel = () => { clearTimeout(settle2); duelHere ? history.back() : location.replace("#glazes"); duelHere = false; };
+$("unduel").addEventListener("click", leaveDuel);
+$("duel").addEventListener("cancel", e => { if (e.target === $("duel")) { e.preventDefault(); leaveDuel(); } });
+
+function openPicker(n) {
+  choosing = n;
+  $("pickname").textContent = n ? "Right tile" : "Left tile";
+  $("pickq").value = "";
+  drawPicks();
+  slideIn($("picker"));
+  $("picks").scrollTop = 0;
+}
+function drawPicks() {
+  const words = wordsOf($("pickq").value), found = able.filter(t => matches(t, words));
+  $("picks").innerHTML = found.length ? `<div class="set">${found.map(t => `<button type="button" value="${esc(t.tile)}" aria-pressed="${t === duel[choosing]}">${plate(t)}<b>${esc(nameOf(t))}</b><small>${clayLine(t)}</small></button>`).join("")}</div>` : "<p>No tiles match that search.</p>";
+}
+$("pickq").addEventListener("input", drawPicks);
+$("unpick").addEventListener("click", () => slideOut($("picker")));
+$("picker").addEventListener("cancel", e => { if (e.target === $("picker")) { e.preventDefault(); slideOut($("picker")); } });
+$("picks").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const pair = [...duel];
+  pair[choosing] = byTile.get(Number(b.value));
+  clearTimeout(settle2);
+  location.replace(hashOf(pair));
+  slideOut($("picker"));
+});
+
 /* Fields */
 $("colours").innerHTML = FAMILIES.map(f => `<button type="button" value="${f}"><i style="background:${PAINT[f]}"></i>${f}</button>`).join("");
 $("f-colour").innerHTML = `<option value="">Not set</option>${FAMILIES.map(f => `<option>${f}</option>`).join("")}`;
-$("runs").innerHTML = `<option value="">All movement</option>${LEVELS.map(l => `<option value="${l}">${l} movement</option>`).join("")}<option value="none">Movement not recorded</option>`;
 
 document.querySelector(".tools").addEventListener("submit", e => { e.preventDefault(); $("q").blur(); });
 $("q").addEventListener("input", e => { state.q = e.target.value; refresh(); });
-for (const id of ["clay", "runs", "layers", "sort"]) $(id).addEventListener("change", e => { state[id] = e.target.value; refresh(); });
+for (const id of Object.keys(FILTERS)) $(id).addEventListener("click", () => openMenu(id));
+$("menu").addEventListener("click", e => {
+  const b = e.target.closest("button"), box = $("menu").getBoundingClientRect();
+  if (b && menuFor) { state[menuFor] = b.value; refresh(); closeMenu(); }
+  else if (e.clientY < box.top || e.clientY > box.bottom || e.clientX < box.left || e.clientX > box.right) closeMenu();
+});
+$("menu").addEventListener("cancel", e => { e.preventDefault(); closeMenu(); });
+/* Focus rings are for keyboards only, so a tap never leaves an outline behind. */
+addEventListener("keydown", e => { if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.classList.add("keys"); }, true);
+addEventListener("pointerdown", () => document.documentElement.classList.remove("keys"), true);
 $("colours").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.colour = state.colour === b.value ? "" : b.value; refresh(); } });
 $("count").addEventListener("click", e => {
   if (e.target.id !== "clear") return;
@@ -296,9 +466,7 @@ $("count").addEventListener("click", e => {
 document.addEventListener("click", e => {
   const a = e.target.closest('a[href^="#tile-"]');
   if (a?.dataset.swap !== undefined) { e.preventDefault(); return location.replace(a.hash); }
-  if (a) return void (openedHere = true);
-  const row = e.target.closest("tr[data-tile]");
-  if (row) { openedHere = true; location.hash = `tile-${row.dataset.tile}`; }
+  if (a) openedHere = true;
 });
 
 $("close").addEventListener("click", closeTile);
@@ -328,7 +496,7 @@ deck.addEventListener("click", e => {
 });
 
 /* Photos fade in the first time, and the rest load quietly ahead of scrolling. */
-document.addEventListener("load", e => { if (e.target.matches?.(".plate img, td img")) e.target.classList.add("in"); }, true);
+document.addEventListener("load", e => { if (e.target.matches?.(".plate img")) e.target.classList.add("in"); }, true);
 const loadAhead = () => document.querySelectorAll('#list img[loading="lazy"]').forEach(i => { i.loading = "eager"; });
 addEventListener("load", () => setTimeout(loadAhead, 400));
 
@@ -370,12 +538,14 @@ function rebuild() {
   const glazes = new Map();
   for (const t of tiles) for (const g of [t.bottom, t.top]) if (g && !glazes.has(key(g))) glazes.set(key(g), g);
   const base = new Set(tiles.filter(t => t.bottom).map(t => key(t.bottom)));
-  $("clay").innerHTML = ["", ...CLAYS].map(c => `<option value="${esc(c)}">${esc(c || "All clays")}</option>`).join("");
-  $("clay").value = state.clay;
   $("clay-names").innerHTML = CLAYS.map(c => `<option value="${esc(c)}"></option>`).join("");
   $("glaze-names").innerHTML = [...glazes.values()].sort((a, b) => a.localeCompare(b)).map(g => `<option value="${esc(g)}"></option>`).join("");
   $("totals").textContent = `${tiles.length} test tiles, ${base.size} base glazes, ${CLAYS.length} clay bodies.`;
   refresh();
+  if (duel) {
+    const pair = duel.map(t => byTile.get(t.tile));
+    if (pair.every(t => t && hasPhoto(t))) buildDuel(pair); else leaveDuel();
+  }
   if (sheetOpen && was) {
     const same = byTile.get(was.tile);
     if (!same) closeTile();
@@ -578,7 +748,7 @@ Store.watch((list, sure) => {
   last = text;
   saved = list.filter(t => Number.isInteger(t.tile));
   rebuild();
-  if (current() && !sheetOpen) route();
+  if ((current() && !sheetOpen) || (!duel && location.hash.startsWith("#compare-"))) route();
 }, () => { $("saved").textContent = "Tiles you added can't be reached right now, so only the spreadsheet tiles may be showing."; });
 const boot = saved => { if (saved?.view) Object.assign(state, saved); syncFields(); refresh(); route(); };
 window.claude?.hot?.snapshot?.(() => ({ ...state }));

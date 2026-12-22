@@ -4,7 +4,8 @@ A photo library of pottery glaze test tiles for iPhone, iPad and any browser. It
 
 - **Tiles**: every test tile, with search, colour swatches, filters for clay, movement and layers, and sorting
 - **Compare**: each glaze side by side on every clay it was tested on
-- **List**: every spreadsheet column
+- **Left and right**: any two tiles next to each other, each side swiping on its own, with their details lined up
+- **List**: a compact index of every tile
 - **Tile record**: large zoomable photo, all fields, and the same glaze on other clay
 - **Add tile**: take or choose a photo and fill in the same columns as the spreadsheet. Any tile can be edited too
 

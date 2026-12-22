@@ -34,10 +34,10 @@
 <form class="tools" role="search">
   <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20"/></svg><input id="q" type="search" placeholder="Search glazes, clay or tile number" aria-label="Search" autocomplete="off" enterkeyhint="search"></label>
   <div class="pills scroll">
-    <select id="clay" aria-label="Clay body"></select>
-    <select id="runs" aria-label="Movement"></select>
-    <select id="layers" aria-label="Layers"><option value="">All layers</option><option value="single">Single glaze</option><option value="layered">With a top glaze</option></select>
-    <select id="sort" aria-label="Sort"><option value="tile">Sort by number</option><option value="name">Sort by name</option><option value="colour">Sort by colour</option></select>
+    <button id="clay" type="button" aria-haspopup="dialog"></button>
+    <button id="runs" type="button" aria-haspopup="dialog"></button>
+    <button id="layers" type="button" aria-haspopup="dialog"></button>
+    <button id="sort" type="button" aria-haspopup="dialog"></button>
   </div>
 </form>
 
@@ -45,10 +45,9 @@
   <p id="count" role="status"></p>
   <section id="list" aria-label="Glaze tiles">
     <div id="view-tiles" class="grid"></div>
+    <button id="sidebyside" class="main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6.500v14H4zM13.500 5H20v14h-6.500z"/></svg>Compare two tiles, left and right</button>
     <div id="view-glazes" class="groups" hidden></div>
-    <div id="view-table" class="wrap" tabindex="0" role="region" aria-label="Spreadsheet table" hidden>
-      <table><thead id="table-head"></thead><tbody id="table-rows"></tbody></table>
-    </div>
+    <div id="view-table" class="rows" hidden></div>
   </section>
 </main>
 
@@ -61,7 +60,8 @@
 <dialog id="sheet" tabindex="-1" autofocus>
   <div class="sheetbar">
     <button id="close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
-    <button id="edit" type="button">Edit</button>
+    <span><button id="versus" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6.500v14H4zM13.500 5H20v14h-6.500z"/></svg>Compare</button>
+    <button id="edit" type="button">Edit</button></span>
   </div>
   <div id="detail"></div>
   <div class="pager">
@@ -69,6 +69,36 @@
     <span id="place"></span>
     <button id="next" type="button" aria-label="Next tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
+</dialog>
+
+<dialog id="duel" aria-label="Compare two tiles" tabindex="-1">
+  <div class="sheetbar">
+    <button id="unduel" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
+    <button id="swap" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.500h15M15.500 5L19 8.500 15.500 12M20 15.500H5M8.500 12L5 15.500 8.500 19"/></svg>Swap</button>
+  </div>
+  <div class="halves">
+    <div class="half" id="half-0"></div>
+    <div class="half" id="half-1"></div>
+    <div class="side" id="side-0" role="group" aria-label="Left tile"></div>
+    <div class="side" id="side-1" role="group" aria-label="Right tile"></div>
+    <button class="who" id="who-0" type="button"></button>
+    <button class="who" id="who-1" type="button"></button>
+    <dl id="facts"></dl>
+    <p class="hint">Swipe either side to change it, or tap its name to choose. Tap a photo to zoom both.</p>
+  </div>
+</dialog>
+
+<dialog id="picker" aria-labelledby="pickname" tabindex="-1">
+  <div class="pickbar">
+    <div><h2 id="pickname"></h2><button id="unpick" type="button">Cancel</button></div>
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20"/></svg><input id="pickq" type="search" placeholder="Search glazes, clay or number" aria-label="Search tiles" autocomplete="off" enterkeyhint="search"></label>
+  </div>
+  <div id="picks"></div>
+</dialog>
+
+<dialog id="menu" aria-labelledby="menutitle" tabindex="-1" autofocus>
+  <h2 id="menutitle"></h2>
+  <div id="options"></div>
 </dialog>
 
 <dialog id="editor" aria-labelledby="formtitle" tabindex="-1">
