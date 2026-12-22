@@ -216,6 +216,7 @@ dd.none { font-weight: 400; }
 .info h3 { margin: 34px 0 4px; font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
 .edit { margin-top: 20px; padding: 0 20px; }
 .pager { position: absolute; z-index: 3; left: 50%; bottom: calc(14px + var(--b)); transform: translateX(-50%); display: flex; align-items: center; padding: 5px; border-radius: 30px; }
+.pager[hidden] { display: none; }
 .pager button { display: grid; place-items: center; width: 56px; height: 46px; padding: 0; border: 0; border-radius: 23px; background: none; outline-offset: -4px; }
 .pager button:active { background: var(--thumb); }
 .pager button:disabled { opacity: .35; }

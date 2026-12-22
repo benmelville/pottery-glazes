@@ -319,7 +319,9 @@ function jumpTo(i) {
 }
 
 function buildPages(t) {
-  pages = shown.includes(t) ? shown : tiles;
+  // A tile opened from Layering or Dip stands alone, so swiping goes back there and not to another tile.
+  pages = WHOLE.includes(state.view) ? [t] : shown.includes(t) ? shown : tiles;
+  document.querySelector(".pager").hidden = pages.length < 2;
   now = -1;
   deck.classList.remove("locked");
   deck.replaceChildren(...pages.map(() => Object.assign(document.createElement("article"), { className: "page" })));
@@ -351,21 +353,61 @@ const away = el => el.id === "menu" && roomy.matches ? { opacity: 0, transform: 
 const HOME = { opacity: 1, transform: "none" };
 function slideIn(el) {
   el.getAnimations().forEach(a => a.cancel());
+  el.style.transform = "";
   if (!el.open) el.showModal();
   el.focus();
   el.classList.remove("going");
   if (!calm.matches) el.animate([away(el), HOME], { duration: el.id === "menu" ? 340 : 440, easing: EASE });
 }
 function slideOut(el) {
+  const from = el.style.transform ? { opacity: 1, transform: el.style.transform } : HOME; // a swipe may have moved it already
+  el.style.transform = "";
   if (calm.matches) return el.close();
   el.classList.add("going");
-  const a = el.animate([HOME, away(el)], { duration: el.id === "menu" ? 240 : 320, easing: EASE, fill: "forwards" });
+  const a = el.animate([from, away(el)], { duration: el.id === "menu" ? 240 : 320, easing: EASE, fill: "forwards" });
   a.finished.then(() => { el.close(); a.cancel(); }, () => {});
 }
 
 function closeTile() {
   if (openedHere) return history.back();
   location.replace(`#${state.view}`);
+}
+
+/* Swipe right to go back: from the left edge on any tile, or from anywhere when there is no tile before this one. */
+{
+  const sheet = $("sheet");
+  let drag = null;
+  sheet.addEventListener("touchstart", e => {
+    const p = e.touches[0], row = e.target.closest(".set");
+    drag = null;
+    if (e.touches.length > 1 || !sheetOpen || deck.classList.contains("locked") || e.target.closest(".pager")) return;
+    if (p.clientX > 30 && (now > 0 || row?.scrollLeft > 0)) return;
+    drag = { x: p.clientX, y: p.clientY, on: false, last: p.clientX, at: e.timeStamp, speed: 0 };
+  }, { passive: true });
+  sheet.addEventListener("touchmove", e => {
+    if (!drag) return;
+    const p = e.touches[0], dx = p.clientX - drag.x, dy = p.clientY - drag.y;
+    if (!drag.on) {
+      if (Math.hypot(dx, dy) < 4) return;
+      if (e.touches.length > 1 || dx <= Math.abs(dy) || !e.cancelable) { drag = null; return; }
+      drag.on = true;
+    }
+    e.preventDefault();
+    if (e.timeStamp > drag.at) drag.speed = (p.clientX - drag.last) / (e.timeStamp - drag.at);
+    drag.last = p.clientX; drag.at = e.timeStamp;
+    sheet.style.transform = `translateX(${Math.max(0, dx)}px)`;
+  }, { passive: false });
+  const drop = e => {
+    if (!drag?.on) { drag = null; return; }
+    const dx = Math.max(0, drag.last - drag.x), quick = e.timeStamp - drag.at < 80 && drag.speed > .4;
+    drag = null;
+    if (e.type === "touchend" && (dx > innerWidth * .3 || quick)) return closeTile();
+    const from = sheet.style.transform;
+    sheet.style.transform = "";
+    if (!calm.matches) sheet.animate([{ transform: from }, { transform: "none" }], { duration: 260, easing: EASE });
+  };
+  sheet.addEventListener("touchend", drop);
+  sheet.addEventListener("touchcancel", drop);
 }
 
 function route() {
