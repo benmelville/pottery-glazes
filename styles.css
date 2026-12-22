@@ -40,7 +40,7 @@ html:not(.keys) :focus-visible { outline: none; }
 
 /* Opening wall */
 .top {
-  position: relative; overflow: hidden; padding: calc(var(--big) + var(--t)) 0 0; background: linear-gradient(var(--bg) var(--t), transparent calc(var(--t) + 84px)) var(--bg); transition: background-color .45s;
+  position: relative; overflow: hidden; overflow: clip; padding: calc(var(--big) + var(--t)) 0 0; background: linear-gradient(var(--bg) var(--t), transparent calc(var(--t) + 84px)) var(--bg); transition: background-color .45s;
 }
 .top[data-tint=color] { background-color: oklch(var(--hl) calc(var(--c) * var(--hc)) var(--h)); }
 .top[data-tint=dip] { background-color: oklch(var(--hl) calc(pow(var(--c), .6) * var(--hc) * 1.9) var(--h)); }
@@ -67,7 +67,7 @@ h1 { margin: 0; font-size: clamp(58px, 11vw, 124px); line-height: .84; font-weig
 .top:not([data-tint=color]) #wall { -webkit-mask-image: linear-gradient(#000 48%, transparent 76%); mask-image: linear-gradient(#000 48%, transparent 76%); }
 body:not([data-view=tiles]) #wall { display: none; }
 nav {
-  position: fixed !important; z-index: 5; left: 50%; bottom: calc(14px + var(--b)); transform: translateX(-50%); display: flex; padding: 5px;
+  position: fixed; z-index: 6; left: 50%; bottom: calc(14px + var(--b)); transform: translateX(-50%); display: flex; padding: 5px;
   border-radius: 30px;
 }
 nav a { display: flex; align-items: center; gap: 7px; min-height: 46px; padding: 0 16px; border-radius: 23px; font-weight: 550; }
@@ -438,6 +438,14 @@ body[data-view=glazes] #sidebyside { display: inline-flex; }
   #dip-strip .plate { height: 62px; }
 }
 
+/* Nothing to show */
+#empty { display: grid; justify-items: center; padding: 9vh 24px 5vh; text-align: center; }
+#empty svg { width: 52px; height: 52px; stroke-width: 1.2; color: var(--soft); }
+#empty h2 { margin: 16px 0 6px; font-size: 28px; line-height: 1.1; font-weight: 600; font-stretch: 90%; letter-spacing: -.03em; }
+#empty p { max-width: 30ch; margin: 0 0 22px; color: var(--soft); text-wrap: balance; }
+#empty .main { padding: 0 22px; }
+#count { flex: 1; } #clear { min-width: 48px; white-space: nowrap; }
+
 /* Depth: one soft light from above. Drawn as plain gradients and box shadows, so scrolling stays fast. */
 :root {
   --shine: light-dark(rgb(255 255 255 / .6), rgb(255 255 255 / .17)); --shade: light-dark(rgb(40 25 10 / .1), rgb(0 0 0 / .3)); --floor: light-dark(rgb(40 25 10 / .26), rgb(0 0 0 / .5));
@@ -461,3 +469,4 @@ body[data-view=glazes] #sidebyside { display: inline-flex; }
   #wall a:nth-child(even) { --drift: 64px; }
 }
 @keyframes drift { to { translate: 0 var(--drift, 26px); } }
+@media (max-width: 359px) { #dip-clay span { font-size: 12px; letter-spacing: -.03em; } }

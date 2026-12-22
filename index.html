@@ -21,16 +21,17 @@
 <header class="top">
   <div class="bar">
   <h1>Glazes</h1>
-  <nav aria-label="Views">
-    <a href="#tiles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Tiles</a>
-    <a href="#glazes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/></svg>Compare</a>
-    <a href="#layering"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500h11V20H4zM9 9.500V4h11v11h-5"/></svg>Layering</a>
-    <a href="#dip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16l-1.500 9h-13zM9 11V4h6v7"/></svg>Dip</a>
-  </nav>
   <button id="add" class="main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add tile</button>
   </div>
   <div id="wall"></div>
 </header>
+
+<nav aria-label="Views">
+  <a href="#tiles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Tiles</a>
+  <a href="#glazes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/></svg>Compare</a>
+  <a href="#layering"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500h11V20H4zM9 9.500V4h11v11h-5"/></svg>Layering</a>
+  <a href="#dip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16l-1.500 9h-13zM9 11V4h6v7"/></svg>Dip</a>
+</nav>
 
 <form class="tools" role="search">
   <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20"/></svg><input id="q" type="search" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search"></label>
@@ -43,6 +44,7 @@
 <main>
   <div class="summary"><p id="count" role="status"></p><button id="sidebyside" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6.500v14H4zM13.500 5H20v14h-6.500z"/></svg>Side by side</button></div>
   <section id="list" aria-label="Glaze tiles">
+    <div id="empty" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><h2></h2><p></p><button id="showall" class="main" type="button">Show all tiles</button></div>
     <div id="view-tiles" class="grid"></div>
     <div id="view-glazes" class="groups" hidden></div>
   </section>

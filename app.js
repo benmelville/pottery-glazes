@@ -216,8 +216,14 @@ function render() {
   const narrowed = state.q.trim() || state.colour || state.clay || state.runs || state.layers || state.fav;
   const n = list.length;
   const named = sets ? sets.filter(g => g[0].bottom).length : 0;
-  $("count").innerHTML = (n ? named ? `${named} ${named === 1 ? "glaze" : "glazes"}` : `${n} ${n === 1 ? "tile" : "tiles"}` : state.fav && !favourites.size ? "No favorites yet. Tap the heart on any tile to keep it here." : "No tiles match these filters.")
+  const none = !n && !WHOLE.includes(state.view), hearts = state.fav && !favourites.size;
+  $("count").innerHTML = none ? "" : (named ? `${named} ${named === 1 ? "glaze" : "glazes"}` : `${n} ${n === 1 ? "tile" : "tiles"}`)
     + (narrowed ? `<button type="button" id="clear">Clear</button>` : "");
+  $("empty").hidden = !none;
+  document.querySelector(".summary").hidden = none;
+  $("empty").querySelector("path").setAttribute("d", state.fav ? document.querySelector("#fav path").getAttribute("d") : document.querySelector(".search path").getAttribute("d"));
+  $("empty").querySelector("h2").textContent = hearts ? "No favorites yet" : "Nothing matches";
+  $("empty").querySelector("p").textContent = hearts ? "Tap the heart on any tile to keep it here." : "Try a different word, or fewer filters.";
   document.querySelectorAll("nav a").forEach(a => a.hash.slice(1) === state.view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   glide(document.querySelector("nav"));
   document.querySelectorAll("#colours button").forEach(b => b.setAttribute("aria-pressed", b.value === state.colour));
@@ -1087,8 +1093,8 @@ $("menu").addEventListener("cancel", e => { e.preventDefault(); closeMenu(); });
 addEventListener("keydown", e => { if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.classList.add("keys"); }, true);
 addEventListener("pointerdown", () => document.documentElement.classList.remove("keys"), true);
 $("colours").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.colour = state.colour === b.value ? "" : b.value; refresh(); } });
-$("count").addEventListener("click", e => {
-  if (e.target.id !== "clear") return;
+document.addEventListener("click", e => {
+  if (e.target.id !== "clear" && e.target.id !== "showall") return;
   Object.assign(state, { q: "", colour: "", clay: "", runs: "", layers: "", fav: false });
   syncFields(); refresh();
 });
