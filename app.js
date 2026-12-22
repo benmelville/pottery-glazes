@@ -114,14 +114,17 @@ const clayLine = t => `<span class="clay">${CLAY_COLOURS[t.clay] ? `<i style="ba
 /* The header shows a few pieces, and follows the colour that is chosen. */
 const PAINT = { Red: "#b23a26", Pink: "#d78f88", Purple: "#5b3346", Brown: "#7b4a26", Tan: "#c2a878", Green: "#3f7a5d", Blue: "#2f56a6", White: "#eceae4", Black: "#1b1b1d" };
 let walled = null;
+/* On Dip and Layering the header takes the color of the picture below it. Elsewhere it is neutral until a color is chosen. */
+function drawTop() {
+  const top = document.querySelector(".top"), v = state.view;
+  top.style.cssText = v === "dip" ? $("dipper").style.cssText : v === "layering" ? $("mixer").style.cssText : state.colour ? fieldOf(PAINT[state.colour]) : "";
+  top.dataset.tint = !top.style.cssText ? "" : WHOLE.includes(v) ? v : "color";
+}
 function drawWall() {
   if (walled === state.colour) return;
   const first = walled === null;
   walled = state.colour;
   const pick = walled ? tiles.filter(t => hasPhoto(t) && isCut(t) && coloursOf(t).includes(walled)) : [102, 34, 3, 40, 45, 28, 109].map(n => byTile.get(n)).filter(t => t && hasPhoto(t) && isCut(t));
-  // Neutral until a color is chosen, so the glazes bring the color.
-  document.querySelector(".top").classList.toggle("tinted", Boolean(walled));
-  document.querySelector(".top").style.cssText = walled ? fieldOf(PAINT[walled]) : "";
   $("wall").innerHTML = pick.slice(0, 7).map(t => `<a href="#tile-${esc(t.tile)}"><img src="${esc(thumb(t))}" alt="${esc(nameOf(t))}, tile ${esc(t.tile)}" width="560" height="700"></a>`).join("");
   if (!calm.matches) [...$("wall").children].forEach((a, i) => a.firstChild.animate([{ transform: "translateY(22%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 620, delay: (first ? 80 : 0) + i * 45, easing: EASE, fill: "backwards" }));
 }
@@ -206,6 +209,7 @@ function render() {
   shown = WHOLE.includes(state.view) ? tiles : sets ? sets.flat() : list;
   for (const v of VIEWS) $(`view-${v}`).hidden = v !== state.view || (!list.length && !WHOLE.includes(v));
   drawView(list, sets);
+  drawTop();
   const narrowed = state.q.trim() || state.colour || state.clay || state.runs || state.layers || state.fav;
   const n = list.length;
   const named = sets ? sets.filter(g => g[0].bottom).length : 0;
@@ -671,6 +675,7 @@ let mixing = 0;
 async function drawMix() {
   const { under, over, clay } = state.mix, turn = ++mixing, lower = glazes.get(under), upper = glazes.get(over);
   $("mixer").style.cssText = fieldOf((upper || lower).color);
+  drawTop();
   const small = g => { const l = g && look(g, clay); return l && `<span class="plate"><img class="in" src="${esc(l.small || l.src)}" alt=""></span>`; };
   const layer = (label, t, none) => `${t && hasPhoto(t) ? small(key(t.bottom)) || plate(t) : `<span class="plate empty"></span>`}<span><small>${label}</small><b>${esc(t?.bottom || none)}</b></span>${chevron}`;
   $("mix-over").innerHTML = layer("On top", upper, "No top glaze");
@@ -844,6 +849,7 @@ async function startDip() {
   const { glaze, clay } = state.dip, turn = ++dipping, t = glazes.get(glaze);
   drawStrip(glaze);
   $("dipper").style.cssText = fieldOf(t.color);
+  drawTop();
   drawClays($("dip-clay"), clay, true);
   $("dipstamp").classList.remove("on");
   let look;
@@ -877,6 +883,7 @@ async function startDip() {
   dipScene?.free();
   dipScene = scene(look, pics);
   $("dipper").style.cssText = fieldOf((real || own || t).color);
+  drawTop();
   dipScene(calm.matches ? DIP.end : 0);
   const began = performance.now() + wait, length = calm.matches ? 0 : DIP.end;
   const tick = now => {
