@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glaze library</title>
+<meta name="claude:search" content="A photo library of pottery glaze test tiles. Browse, search and filter by clay body and movement, sort by colour, compare one glaze across clays, and open any tile for its full record. White gallery look with very large serif lettering. Also: glaze catalogue, ceramic test tile viewer, swatch book.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Pottery glaze test tiles, with photos, clay bodies, coats and movement.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f0f0e" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Glazes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/forum.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <span class="mark">Glaze library</span>
+  <nav aria-label="Views">
+    <a href="#tiles">Tiles</a>
+    <a href="#glazes">By glaze</a>
+    <a href="#table">Table</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero" aria-label="All glazes by colour">
+    <div id="spectrum" role="slider" tabindex="0" aria-label="Browse glazes by colour" aria-valuemin="1">
+      <div id="lens" hidden><img alt=""></div>
+    </div>
+    <p id="picked">Slide across the colours to find a glaze</p>
+    <h1>Glazes</h1>
+  </section>
+
+  <form class="tools" role="search">
+    <input id="q" type="search" placeholder="Search glaze, clay, notes or tile number" aria-label="Search" autocomplete="off" enterkeyhint="search">
+    <div id="clays" class="scroll" role="group" aria-label="Clay body"></div>
+    <div class="selects">
+      <label>Movement <select id="runs"></select></label>
+      <label>Layers <select id="layers">
+        <option value="">Any</option><option value="single">Single glaze</option><option value="layered">With a top glaze</option>
+      </select></label>
+      <label>Sort <select id="sort">
+        <option value="tile">Tile number</option><option value="name">Glaze name</option><option value="colour">Colour</option>
+      </select></label>
+    </div>
+  </form>
+
+  <p id="count" role="status"></p>
+  <section id="list" aria-label="Glaze tiles"></section>
+</main>
+
+<footer>
+  <p id="totals"></p>
+  <p id="install" hidden>To keep this on your iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.</p>
+</footer>
+
+<dialog id="sheet" tabindex="-1" autofocus aria-labelledby="name">
+  <div class="sheetbar">
+    <button id="close" type="button">Close</button>
+    <span id="place"></span>
+    <span class="pair">
+      <button id="prev" type="button" aria-label="Previous tile">←</button>
+      <button id="next" type="button" aria-label="Next tile">→</button>
+    </span>
+  </div>
+  <div id="detail"></div>
+</dialog>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
