@@ -801,8 +801,7 @@ async function startDip() {
   drawStrip(glaze);
   $("dipper").style.cssText = fieldOf(t.color);
   drawClays($("dip-clay"), clay, true);
-  $("dipstamp").textContent = "";
-  $("dipstamp").classList.remove("real");
+  $("dipstamp").classList.remove("on");
   let look;
   try { [look] = await Promise.all([dipLook(glaze, clay), loadSet()]); } catch {
     if (turn === dipping) $("dip-note").innerHTML = `<p>That tile couldn't load. Check your connection.</p><button class="main" type="button" data-act="dip">Try again</button>`;
@@ -810,11 +809,13 @@ async function startDip() {
   }
   if (turn !== dipping) return;
   dipCanvas.setAttribute("aria-label", `${t.bottom} on ${clay}`);
-  const { real, own } = look, open = real || own;
-  $("dipstamp").textContent = real ? "Your real tile" : "AI-made preview";
-  $("dipstamp").classList.toggle("real", Boolean(real));
-  say($("dip-note"), `<p>${real ? `It comes out as your real tile, number ${esc(real.tile)}.` : `The finished tile is an estimate made by AI from your own photos${look.rough ? ". This glaze hasn't been measured on this clay, so its color may shift" : `, with the color adjusted for ${esc(clay)}`}. Real glazes react in the kiln and can look very different.`}</p>
-    ${open ? `<a class="other" href="#tile-${esc(open.tile)}">Open tile ${esc(open.tile)}</a>` : ""}`);
+  const { real, own } = look;
+  // The label fades in on the picture as the tile lands. On a real tile it opens that tile.
+  const mark = $("dipstamp");
+  mark.innerHTML = real ? 'Your real tile<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>' : "AI-made preview";
+  if (real) { mark.href = `#tile-${real.tile}`; mark.setAttribute("aria-label", `Your real tile, open tile ${real.tile}`); } else { mark.removeAttribute("href"); mark.removeAttribute("aria-label"); }
+  say($("dip-note"), real ? "" : `<p>The finished tile is an estimate made by AI from your own photos${look.rough ? ". This glaze hasn't been measured on this clay, so its color may shift" : `, with the color adjusted for ${esc(clay)}`}. Real glazes react in the kiln and can look very different.</p>
+    ${own ? `<a class="other" href="#tile-${esc(own.tile)}">Open tile ${esc(own.tile)}</a>` : ""}`);
   if (!real && own) $("dip-note").firstChild.textContent = "The finished tile is made by AI, by painting the glaze from your photo onto a bare tile. Open the tile to see your real one.";
   let wait = 0;
   if (dipScene && !calm.matches) {
@@ -838,6 +839,7 @@ async function startDip() {
     if (turn !== dipping || state.view !== "dip") return;
     const at = Math.max(0, Math.min(now - began, length));
     dipScene(calm.matches ? DIP.end : at);
+    if (calm.matches || at > DIP.go + 500) mark.classList.add("on");
     if (at < length) return void requestAnimationFrame(tick);
     dipScene.done = true;
   };
@@ -975,12 +977,12 @@ function scene({ after, before, edge }, pics) {
     if (dry) { k.globalAlpha = dry; k.drawImage(after, 0, 0, TW, TH); }
     k.globalAlpha = 1;
 
-    const small = SET.size * unit, large = Math.min(H * 1.1, W * 1.25), deep = (line - y0) * small + unit * .03;
+    const small = SET.size * unit, spare = 84, large = Math.min((H - spare) / (y1 - y0), W * .72 / (x1 - x0) / .8), deep = (line - y0) * small + unit * .03;
     const pose = time => {
       const p = part(DIP.go, DIP.end, time), e = launch(p), fall = part(0, DIP.hit, time), sink = part(DIP.hit, DIP.deep, time);
       const tip = time < DIP.hit ? still - (1 - fall ** 1.7) * (still + unit) : still + deep * (1 - (1 - sink) ** 3);
       const size = small + (large - small) * e, from = tip - (.5 - y0) * small;
-      return { y: from + (H * .5 + (.5 - (y0 + y1) / 2) * large - from) * e, size, turn: Math.PI * (1 - ease(part(.06, .52, p))), lean: (.5 - (x0 + x1) / 2) * size * .8 };
+      return { y: from + ((H - spare + 24) / 2 + (.5 - (y0 + y1) / 2) * large - from) * e, size, turn: Math.PI * (1 - ease(part(.06, .52, p))), lean: (.5 - (x0 + x1) / 2) * size * .8 };
     };
     // Real motion blur: the average of where the tile was while the shutter was open.
     const a = pose(t - 12), z = pose(t), far = Math.abs(a.y - z.y) + Math.abs(a.turn - z.turn) * z.size * .4, count = Math.min(9, 1 + Math.floor(far / 5));
@@ -1009,7 +1011,7 @@ $("dip-glaze").addEventListener("click", () => openPicker({
 }));
 $("dip-clay").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.dip.clay = b.value; startDip(); } });
 $("dip-strip").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.dip.glaze = b.value; startDip(); } });
-$("dipstage").addEventListener("click", startDip);
+$("dipstage").addEventListener("click", e => { if (!e.target.closest("a[href]")) startDip(); });
 $("dip-note").addEventListener("click", e => { if (e.target.closest("[data-act=dip]")) startDip(); });
 
 /* Fields */
