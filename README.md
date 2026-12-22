@@ -22,10 +22,10 @@ Then open http://localhost:8000.
 
 ## Update from the spreadsheet
 
-    pip install numbers-parser pillow
-    python3 scripts/import_numbers.py path/to/glazes.numbers
+    pip install numbers-parser pillow onnxruntime numpy scipy
+    python3 scripts/import_numbers.py path/to/glazes.numbers path/to/isnet-general-use.onnx
 
-This rewrites `data.js` and `photos/`. Photos are matched to rows by their position in the sheet, so keep each one inside its own row.
+This rewrites `data.js` and `photos/`. The second file is the model that removes photo backgrounds; `scripts/cutout.py` has the download link. A few pale tiles use hand-drawn outlines in `scripts/outlines/`. Photos are matched to rows by their position in the sheet, so keep each one inside its own row.
 
 ## Put it online
 

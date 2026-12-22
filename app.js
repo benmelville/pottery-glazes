@@ -18,6 +18,19 @@ const FAMILIES = Object.keys(window.COLOURS);
 const state = { view: "tiles", q: "", colour: "", clay: "", runs: "", layers: "", sort: "tile" };
 let shown = [];
 let openedHere = false;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+/* Elements are kept and moved, never redrawn, so photos do not flicker when filtering. */
+const kept = new Map();
+function keep(kind, t, html) {
+  const id = `${kind}-${t.tile}`, old = kept.get(id);
+  if (old?.html === html) return old.el;
+  const box = document.createElement("template");
+  box.innerHTML = html.trim();
+  const el = box.content.firstElementChild;
+  kept.set(id, { html, el });
+  return el;
+}
 
 /* Every spreadsheet column, in its original order. */
 const COLUMNS = [
@@ -62,23 +75,46 @@ function groups(list) {
   return [...map.values()];
 }
 
-const drawGroup = g => `<article class="glaze">
-  <h2>${esc(nameOf(g[0]))}${g[0].top ? `<small>Top glaze: ${esc(g[0].top)}</small>` : ""}</h2>
-  <div class="set">${g.map(t => `<a href="#tile-${esc(t.tile)}">${plate(t)}<p>${esc(t.clay || `Tile ${t.tile}`)}</p></a>`).join("")}</div>
-</article>`;
+const setItem = t => keep("set", t, `<a href="#tile-${esc(t.tile)}">${plate(t)}<p>${esc(t.clay || `Tile ${t.tile}`)}</p></a>`);
+function drawGroup(g) {
+  const el = document.createElement("article");
+  el.className = "glaze";
+  el.innerHTML = `<h2>${esc(nameOf(g[0]))}${g[0].top ? `<small>Top glaze: ${esc(g[0].top)}</small>` : ""}</h2><div class="set"></div>`;
+  el.lastElementChild.append(...g.map(setItem));
+  return el;
+}
 
-const drawTable = list => `<div class="wrap" tabindex="0" role="region" aria-label="Spreadsheet table"><table>
-  <thead><tr><th>Tile #</th><th>Photo</th>${COLUMNS.slice(1).map(c => `<th>${esc(c[0])}</th>`).join("")}</tr></thead>
-  <tbody>${list.map(t => `<tr data-tile="${esc(t.tile)}"><td><a href="#tile-${esc(t.tile)}">${esc(t.tile)}</a></td>
-    <td>${hasPhoto(t) ? `<img src="${esc(thumb(t))}" alt="" loading="lazy" width="45" height="60">` : ""}</td>
-    ${COLUMNS.slice(1).map(c => `<td>${esc(c[1](t))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const row = t => keep("row", t, `<tr data-tile="${esc(t.tile)}"><td><a href="#tile-${esc(t.tile)}">${esc(t.tile)}</a></td>
+  <td>${hasPhoto(t) ? `<img src="${esc(thumb(t))}" alt="" loading="lazy" width="45" height="56">` : ""}</td>
+  ${COLUMNS.slice(1).map(c => `<td>${esc(c[1](t))}</td>`).join("")}</tr>`);
+$("table-head").innerHTML = `<tr><th>Tile #</th><th>Photo</th>${COLUMNS.slice(1).map(c => `<th>${esc(c[0])}</th>`).join("")}</tr>`;
+
+/* Each view keeps its own elements and scroll position. */
+const drawn = {}, places = {};
+function drawView(list, sets) {
+  if (drawn[state.view]) return;
+  drawn[state.view] = true;
+  if (state.view === "tiles") $("view-tiles").replaceChildren(...list.map(t => keep("card", t, card(t))));
+  if (state.view === "glazes") $("view-glazes").replaceChildren(...sets.map(drawGroup));
+  if (state.view === "table") $("table-rows").replaceChildren(...list.map(row));
+}
+const refresh = () => { for (const v of VIEWS) drawn[v] = false; render(); };
+
+function showView(view) {
+  places[state.view] = scrollY;
+  const fresh = !drawn[view];
+  state.view = view;
+  render();
+  scrollTo({ top: fresh ? 0 : places[view] || 0, behavior: "instant" });
+  if (!calm.matches) $(`view-${view}`).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+}
 
 function render() {
   const list = filtered();
   const sets = state.view === "glazes" ? groups(list) : null;
   shown = sets ? sets.flat() : list;
-  $("list").innerHTML = !list.length ? "" : sets ? `<div class="groups">${sets.map(drawGroup).join("")}</div>`
-    : state.view === "table" ? drawTable(list) : `<div class="grid">${list.map(card).join("")}</div>`;
+  for (const v of VIEWS) $(`view-${v}`).hidden = v !== state.view || !list.length;
+  drawView(list, sets);
   const narrowed = state.q.trim() || state.colour || state.clay || state.runs || state.layers;
   const n = list.length;
   const named = sets ? sets.filter(g => g[0].bottom).length : 0;
@@ -93,39 +129,98 @@ function syncFields() {
   for (const id of ["q", "clay", "runs", "layers", "sort"]) $(id).value = state[id];
 }
 
-/* Tile record */
-function drawTile(t) {
+/* Tile pages: a row of full-width pages that scrolls sideways natively, so it follows the finger. */
+const deck = $("detail");
+let pages = [], now = -1, sheetOpen = false, deckWidth = 0, settle1;
+const nowTile = () => pages[now];
+
+function tileHTML(t) {
   const same = t.bottom ? tiles.filter(o => o !== t && key(o.bottom) === key(t.bottom) && key(o.top) === key(t.top)) : [];
   const level = LEVELS.indexOf(t.runs) + 1;
   const meter = level ? `<span class="meter" aria-hidden="true">${LEVELS.map((_, i) => `<i class="${i < level ? "on" : ""}"></i>`).join("")}</span>` : "";
-  $("detail").innerHTML = (hasPhoto(t)
-    ? `<div id="photo" style="background-image:url('${esc(thumb(t))}')"><button type="button" aria-label="Zoom photo"><img src="${esc(full(t))}" alt="Tile ${esc(t.tile)}, ${esc(nameOf(t))} on ${esc(t.clay)}"></button></div>`
-    : `<div id="photo" class="empty">No photo yet</div>`)
-    + `<div class="info"><h2 id="name">${esc(nameOf(t))}</h2><p>${clayLine(t)}</p>
+  return `<div class="spread">` + (hasPhoto(t)
+    ? `<div class="photo"><button type="button" aria-label="Zoom photo"><img class="low" src="${esc(thumb(t))}" alt="Tile ${esc(t.tile)}, ${esc(nameOf(t))} on ${esc(t.clay)}"><img class="high" src="${esc(full(t))}" alt="" decoding="async"></button></div>`
+    : `<div class="photo empty">No photo yet</div>`)
+    + `<div class="info"><h2>${esc(nameOf(t))}</h2><p>${clayLine(t)}</p>
     <dl>${COLUMNS.map(([label, get]) => {
       const v = get(t);
       return `<div><dt>${esc(label)}</dt><dd${v == null ? ' class="none"' : ""}>${v == null ? "Not recorded" : esc(v)}${label === "Runs/Movement" ? meter : ""}</dd></div>`;
     }).join("")}</dl>
     ${hasPhoto(t) ? "" : `<button class="edit main" type="button">Add photo and details</button>`}
-    ${same.length ? `<h3>Same glaze on other clays</h3><div class="set">${same.map(o => `<a href="#tile-${esc(o.tile)}" data-swap>${plate(o)}<p>${esc(o.clay)}</p></a>`).join("")}</div>` : ""}</div>`;
-  // If the large photo cannot load offline, the thumbnail behind it stays visible.
-  $("detail").querySelector("#photo img")?.addEventListener("error", e => e.target.style.visibility = "hidden");
-  if (!shown.includes(t)) shown = tiles;
-  const i = shown.indexOf(t);
-  $("place").textContent = `${i + 1} of ${shown.length}`;
-  $("prev").disabled = i === 0;
-  $("next").disabled = i === shown.length - 1;
-  $("sheet").scrollTop = 0;
-  const after = shown[i + 1];
-  if (after && hasPhoto(after)) new Image().src = full(after);
+    ${same.length ? `<h3>Same glaze on other clays</h3><div class="set">${same.map(o => `<a href="#tile-${esc(o.tile)}" data-swap>${plate(o)}<p>${esc(o.clay)}</p></a>`).join("")}</div>` : ""}</div></div>`;
 }
 
-const current = () => byTile.get(Number(location.hash.match(/^#tile-(\d+)$/)?.[1]));
-const swap = t => location.replace(`#tile-${t.tile}`);
+/* Only the page in view and its neighbours hold content. */
+function fillNear(i) {
+  [...deck.children].forEach((el, n) => {
+    const near = Math.abs(n - i) <= 2;
+    if (near && !el.firstChild) {
+      el.innerHTML = tileHTML(pages[n]);
+      const high = el.querySelector(".high");
+      if (high) high.decode().then(() => high.classList.add("ready"), () => high.remove());
+    } else if (!near && Math.abs(n - i) > 4 && el.firstChild) el.replaceChildren();
+  });
+}
 
+function setNow(i) {
+  if (i === now || !pages[i]) return;
+  deck.children[now]?.classList.remove("now");
+  now = i;
+  const el = deck.children[i];
+  el.classList.add("now");
+  fillNear(i);
+  $("sheet").setAttribute("aria-label", nameOf(pages[i]));
+  $("place").textContent = `${i + 1} of ${pages.length}`;
+  $("prev").disabled = i === 0;
+  $("next").disabled = i === pages.length - 1;
+  [...deck.children].forEach((p, n) => { p.inert = n !== i; });
+}
+
+function jumpTo(i) {
+  deckWidth = deck.clientWidth;
+  deck.scrollTo({ left: i * deckWidth, behavior: "instant" });
+}
+
+function buildPages(t) {
+  pages = shown.includes(t) ? shown : tiles;
+  now = -1;
+  deck.classList.remove("locked");
+  deck.replaceChildren(...pages.map(() => Object.assign(document.createElement("article"), { className: "page" })));
+  setNow(pages.indexOf(t));
+  jumpTo(now);
+}
+
+deck.addEventListener("scroll", () => {
+  if (!sheetOpen || deck.clientWidth !== deckWidth) return;
+  setNow(Math.max(0, Math.min(pages.length - 1, Math.round(deck.scrollLeft / deckWidth))));
+  clearTimeout(settle1);
+  settle1 = setTimeout(() => {
+    if (!sheetOpen) return;
+    if (nowTile() !== current()) location.replace(`#tile-${nowTile().tile}`);
+    [...deck.children].forEach((p, n) => { if (n !== now) p.scrollTop = 0; });
+  }, 180);
+}, { passive: true });
+new ResizeObserver(() => { if (sheetOpen && deck.clientWidth !== deckWidth) jumpTo(now); }).observe(deck);
+
+const current = () => byTile.get(Number(location.hash.match(/^#tile-(\d+)$/)?.[1]));
 function step(by) {
-  const next = shown[shown.indexOf(current()) + by];
-  if (next) swap(next);
+  if (!pages[now + by] || deck.classList.contains("locked")) return;
+  deck.scrollTo({ left: (now + by) * deckWidth, behavior: calm.matches ? "instant" : "smooth" });
+}
+
+/* Screens slide in and out: tile pages from the right, the form from below. */
+const MOVES = { sheet: "translateX(100%)", editor: "translateY(100%)" };
+const EASE = "cubic-bezier(.32, .72, 0, 1)";
+function slideIn(el) {
+  el.getAnimations().forEach(a => a.cancel());
+  if (!el.open) el.showModal();
+  el.focus();
+  if (!calm.matches) el.animate([{ transform: MOVES[el.id] }, { transform: "none" }], { duration: 340, easing: EASE });
+}
+function slideOut(el) {
+  if (calm.matches) return el.close();
+  const a = el.animate([{ transform: "none" }, { transform: MOVES[el.id] }], { duration: 260, easing: EASE, fill: "forwards" });
+  a.finished.then(() => { el.close(); a.cancel(); }, () => {});
 }
 
 function closeTile() {
@@ -135,19 +230,26 @@ function closeTile() {
 
 function route() {
   const t = current();
-  const sheet = $("sheet");
   if (t) {
-    drawTile(t);
-    if (!sheet.open) { sheet.showModal(); sheet.focus(); }
+    if (sheetOpen && t === nowTile()) return;
+    const swapping = sheetOpen;
+    if (!sheetOpen) { sheetOpen = true; slideIn($("sheet")); }
+    buildPages(t);
+    if (swapping && !calm.matches) deck.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
     return;
   }
   openedHere = false;
-  if (sheet.open) { sheet.close(); render(); }
-  const view = location.hash.slice(1) || "tiles";
-  if (VIEWS.includes(view) && view !== state.view) {
-    state.view = view;
-    render();
+  if (sheetOpen) {
+    const seen = nowTile();
+    sheetOpen = false;
+    clearTimeout(settle1);
+    slideOut($("sheet"));
+    // Bring the list to the tile last looked at, if swiping moved past the screen.
+    const el = document.querySelector(`#view-${state.view} [href="#tile-${seen?.tile}"]`), box = el?.getBoundingClientRect();
+    if (box && (box.bottom < 140 || box.top > innerHeight - 90)) el.scrollIntoView({ block: "center", behavior: "instant" });
   }
+  const view = location.hash.slice(1) || "tiles";
+  if (VIEWS.includes(view) && view !== state.view) showView(view);
 }
 
 /* Fields */
@@ -156,17 +258,17 @@ $("f-colour").innerHTML = `<option value="">Not set</option>${FAMILIES.map(f => 
 $("runs").innerHTML = `<option value="">All movement</option>${LEVELS.map(l => `<option value="${l}">${l} movement</option>`).join("")}<option value="none">Movement not recorded</option>`;
 
 document.querySelector(".tools").addEventListener("submit", e => { e.preventDefault(); $("q").blur(); });
-$("q").addEventListener("input", e => { state.q = e.target.value; render(); });
-for (const id of ["clay", "runs", "layers", "sort"]) $(id).addEventListener("change", e => { state[id] = e.target.value; render(); });
-$("colours").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.colour = state.colour === b.value ? "" : b.value; render(); } });
+$("q").addEventListener("input", e => { state.q = e.target.value; refresh(); });
+for (const id of ["clay", "runs", "layers", "sort"]) $(id).addEventListener("change", e => { state[id] = e.target.value; refresh(); });
+$("colours").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.colour = state.colour === b.value ? "" : b.value; refresh(); } });
 $("count").addEventListener("click", e => {
   if (e.target.id !== "clear") return;
   Object.assign(state, { q: "", colour: "", clay: "", runs: "", layers: "" });
-  syncFields(); render();
+  syncFields(); refresh();
 });
 document.addEventListener("click", e => {
   const a = e.target.closest('a[href^="#tile-"]');
-  if (a?.dataset.swap !== undefined) { e.preventDefault(); return swap(byTile.get(Number(a.hash.slice(6)))); }
+  if (a?.dataset.swap !== undefined) { e.preventDefault(); return location.replace(a.hash); }
   if (a) return void (openedHere = true);
   const row = e.target.closest("tr[data-tile]");
   if (row) { openedHere = true; location.hash = `tile-${row.dataset.tile}`; }
@@ -180,28 +282,28 @@ $("sheet").addEventListener("keydown", e => {
   if (e.key === "ArrowLeft") step(-1);
   if (e.key === "ArrowRight") step(1);
 });
-let start = null, swiped = false;
-$("detail").addEventListener("click", e => {
-  const b = e.target.closest("#photo button");
-  if (!b || swiped) return;
-  const box = b.parentElement, r = b.getBoundingClientRect();
-  const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
-  if (box.classList.toggle("zoom")) {
+deck.addEventListener("click", e => {
+  const b = e.target.closest(".photo button");
+  if (!b) return;
+  const box = b.parentElement, r = b.getBoundingClientRect(), big = 2.6;
+  const fx = (e.clientX - r.left) / r.width || .5, fy = (e.clientY - r.top) / r.height || .5;
+  const on = box.classList.toggle("zoom");
+  deck.classList.toggle("locked", on);
+  if (on) {
     box.scrollLeft = fx * box.scrollWidth - box.clientWidth / 2;
     box.scrollTop = fy * box.scrollHeight - box.clientHeight / 2;
   } else box.scrollTo(0, 0);
-  b.setAttribute("aria-label", box.classList.contains("zoom") ? "Zoom out" : "Zoom photo");
+  if (!calm.matches) {
+    b.style.transformOrigin = `${fx * 100}% ${fy * 100}%`;
+    b.animate([{ transform: `scale(${on ? 1 / big : big})` }, { transform: "none" }], { duration: 280, easing: EASE });
+  }
+  b.setAttribute("aria-label", on ? "Zoom out" : "Zoom photo");
 });
-$("detail").addEventListener("touchstart", e => {
-  swiped = false;
-  const box = e.target.closest("#photo");
-  start = box && !box.classList.contains("zoom") && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null;
-}, { passive: true });
-$("detail").addEventListener("touchend", e => {
-  if (!start) return;
-  const dx = e.changedTouches[0].clientX - start[0], dy = e.changedTouches[0].clientY - start[1];
-  if (Math.abs(dx) > 50 && Math.abs(dx) > 1.6 * Math.abs(dy)) { swiped = true; step(dx < 0 ? 1 : -1); }
-});
+
+/* Photos fade in the first time, and the rest load quietly ahead of scrolling. */
+document.addEventListener("load", e => { if (e.target.matches?.(".plate img, td img")) e.target.classList.add("in"); }, true);
+const loadAhead = () => document.querySelectorAll('#list img[loading="lazy"]').forEach(i => { i.loading = "eager"; });
+addEventListener("load", () => setTimeout(loadAhead, 400));
 
 /* Put the spreadsheet and the saved tiles together */
 function colourKey(hex) {
@@ -228,7 +330,7 @@ function guessColour(hex) {
 const coloursOf = t => t.colour ? [t.colour] : FAMILIES.filter(f => window.COLOURS[f].tiles.includes(t.tile));
 
 function rebuild() {
-  const before = JSON.stringify(current() || null);
+  const was = nowTile(), before = JSON.stringify(was || null);
   byTile = new Map(BASE);
   for (const t of saved) byTile.set(t.tile, t);
   tiles = [...byTile.values()].sort((a, b) => a.tile - b.tile);
@@ -245,8 +347,13 @@ function rebuild() {
   $("clay-names").innerHTML = CLAYS.map(c => `<option value="${esc(c)}"></option>`).join("");
   $("glaze-names").innerHTML = [...glazes.values()].sort((a, b) => a.localeCompare(b)).map(g => `<option value="${esc(g)}"></option>`).join("");
   $("totals").textContent = `${tiles.length} test tiles, ${base.size} base glazes, ${CLAYS.length} clay bodies.`;
-  render();
-  if ($("sheet").open && JSON.stringify(current() || null) !== before) current() ? drawTile(current()) : closeTile();
+  refresh();
+  if (sheetOpen && was) {
+    const same = byTile.get(was.tile);
+    if (!same) closeTile();
+    else if (JSON.stringify(same) !== before) buildPages(same);
+    else pages = pages.map(p => byTile.get(p.tile) || p);
+  }
 }
 
 const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
@@ -287,33 +394,58 @@ function openForm(t) {
   preview(t && hasPhoto(t) ? thumb(t) : null);
   note("");
   settle();
-  $("editor").showModal();
-  $("editor").focus();
+  slideIn($("editor"));
   $("editor").scrollTop = 0;
 }
 function closeForm() {
   if (busy) return;
   if (touched && $("cancel").textContent === "Cancel") { $("cancel").textContent = "Discard changes?"; return; }
-  $("editor").close();
+  slideOut($("editor"));
+}
+
+/* A cutout (such as one lifted from its background in iPhone Photos) is centred like the other tiles. */
+function tidyCutout(im) {
+  const w = im.naturalWidth, h = im.naturalHeight, s = Math.min(1, 400 / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * s));
+  c.height = Math.max(1, Math.round(h * s));
+  const g = c.getContext("2d");
+  g.drawImage(im, 0, 0, c.width, c.height);
+  const px = g.getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0, clear = 0;
+  for (let y = 0, i = 3; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) {
+    if (px[i] < 40) { clear++; continue; }
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1);
+  }
+  if (clear < c.width * c.height * .02 || x1 <= x0) return { source: im, w, h };
+  const pw = (x1 - x0) / s, ph = (y1 - y0) / s, out = document.createElement("canvas");
+  const fit = Math.min(1, 2048 / Math.max(ph / .84, pw)), high = Math.max(ph / .84, pw / .8 * 1.25) * fit;
+  out.height = Math.round(high);
+  out.width = Math.round(high * .8);
+  const o = out.getContext("2d");
+  o.fillStyle = "#f1f2f4";
+  o.fillRect(0, 0, out.width, out.height);
+  o.drawImage(im, x0 / s, y0 / s, pw, ph, (out.width - pw * fit) / 2, (out.height - ph * fit) / 2, pw * fit, ph * fit);
+  return { source: out, w: out.width, h: out.height };
 }
 
 /* Shrinks a photo to a large and a small JPEG and reads the glaze colour, as the spreadsheet import does. */
 async function readPhoto(file) {
   const url = URL.createObjectURL(file);
   try {
-    const im = await picture(url);
+    const im = tidyCutout(await picture(url));
     const scaled = s => {
       const c = document.createElement("canvas");
-      c.width = Math.round(im.naturalWidth * s);
-      c.height = Math.round(im.naturalHeight * s);
+      c.width = Math.round(im.w * s);
+      c.height = Math.round(im.h * s);
       const g = c.getContext("2d");
-      g.fillStyle = "#fff";
+      g.fillStyle = "#f1f2f4";
       g.fillRect(0, 0, c.width, c.height);
-      g.drawImage(im, 0, 0, c.width, c.height);
+      g.drawImage(im.source, 0, 0, c.width, c.height);
       return c;
     };
     const jpeg = (c, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("no image")), "image/jpeg", q));
-    const w = im.naturalWidth, h = im.naturalHeight;
+    const { w, h } = im;
     const small = scaled(Math.min(1, Math.max(560 / w, 747 / h)));
     const fullSize = await jpeg(scaled(Math.min(1, 2048 / Math.max(w, h))), .86);
     const px = small.getContext("2d").getImageData(small.width * .32, small.height * .24, small.width * .36, small.height * .14).data;
@@ -383,7 +515,7 @@ async function submitForm(e) {
   rec.colour = old && !old.colour && editing && colour === (listed || null) ? null : colour;
   const isNew = !editing;
   if (!await work("Saving", () => Store.save(rec, photo, saved.find(s => s.tile === rec.tile)))) return;
-  $("editor").close();
+  slideOut($("editor"));
   if (isNew) { openedHere = true; location.hash = `tile-${rec.tile}`; }
 }
 
@@ -391,12 +523,12 @@ async function removeTile() {
   const b = $("remove");
   if (!b.textContent.endsWith("?")) { b.textContent = BASE.has(editing.tile) ? "Go back to the spreadsheet version?" : `Delete tile ${editing.tile} for good?`; return; }
   const rec = saved.find(s => s.tile === editing.tile);
-  if (await work("Saving", () => Store.remove(rec))) $("editor").close();
+  if (await work("Saving", () => Store.remove(rec))) slideOut($("editor"));
 }
 
 $("add").addEventListener("click", () => openForm());
-$("edit").addEventListener("click", () => openForm(current()));
-$("detail").addEventListener("click", e => { if (e.target.closest(".edit")) openForm(current()); });
+$("edit").addEventListener("click", () => openForm(nowTile()));
+$("detail").addEventListener("click", e => { if (e.target.closest(".edit")) openForm(nowTile()); });
 $("form").addEventListener("submit", submitForm);
 $("form").addEventListener("input", e => { if (e.target.type !== "file") { touched = true; settle(); } });
 field("colour").addEventListener("change", () => { colourChosen = true; });
@@ -418,9 +550,9 @@ Store.watch((list, sure) => {
   last = text;
   saved = list.filter(t => Number.isInteger(t.tile));
   rebuild();
-  if (current() && !$("sheet").open) route();
+  if (current() && !sheetOpen) route();
 }, () => { $("saved").textContent = "Tiles you added can't be reached right now, so only the spreadsheet tiles may be showing."; });
-const boot = saved => { if (saved?.view) Object.assign(state, saved); syncFields(); render(); route(); };
+const boot = saved => { if (saved?.view) Object.assign(state, saved); syncFields(); refresh(); route(); };
 window.claude?.hot?.snapshot?.(() => ({ ...state }));
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot();
 addEventListener("hashchange", route);

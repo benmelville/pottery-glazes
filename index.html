@@ -41,7 +41,13 @@
 <main>
   <div id="colours" class="scroll" role="group" aria-label="Glaze colour"></div>
   <p id="count" role="status"></p>
-  <section id="list" aria-label="Glaze tiles"></section>
+  <section id="list" aria-label="Glaze tiles">
+    <div id="view-tiles" class="grid"></div>
+    <div id="view-glazes" class="groups" hidden></div>
+    <div id="view-table" class="wrap" tabindex="0" role="region" aria-label="Spreadsheet table" hidden>
+      <table><thead id="table-head"></thead><tbody id="table-rows"></tbody></table>
+    </div>
+  </section>
 </main>
 
 <footer>
@@ -50,7 +56,7 @@
   <p id="install" hidden>To keep this on your iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.</p>
 </footer>
 
-<dialog id="sheet" tabindex="-1" autofocus aria-labelledby="name">
+<dialog id="sheet" tabindex="-1" autofocus>
   <div class="sheetbar">
     <button id="close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
     <span id="place"></span>

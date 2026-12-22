@@ -1,6 +1,6 @@
 /* Works offline: the app and all small photos are saved on first visit,
    and each large photo is saved once it has been opened. */
-const SHELL = "glaze-shell-v2";
+const SHELL = "glaze-shell-v3";
 const PHOTOS = "glaze-photos-v1";
 const FILES = ["./", "styles.css", "app.js", "store.js", "data.js", "colours.js", "manifest.webmanifest", "fonts/hanken-grotesk.woff2", "icons/icon-192.png"];
 

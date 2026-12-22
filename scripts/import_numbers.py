@@ -1,7 +1,10 @@
 """Rebuild data.js and photos/ from the glaze spreadsheet (Apple Numbers).
 
-    pip install numbers-parser pillow
-    python scripts/import_numbers.py path/to/glazes.numbers
+    pip install numbers-parser pillow onnxruntime numpy scipy
+    python scripts/import_numbers.py path/to/glazes.numbers path/to/isnet-general-use.onnx
+
+The second file is the model that removes photo backgrounds (link in cutout.py).
+Leave it out to keep the photos as they are.
 
 Photos in the spreadsheet float over the table, so each one is matched to the
 row its centre sits in. The import stops if two photos land on the same row.
@@ -17,6 +20,9 @@ from pathlib import Path
 
 from numbers_parser import Document
 from PIL import Image, ImageOps, ImageStat
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cutout  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 FIELDS = {
@@ -66,6 +72,14 @@ def photos_by_row(path, doc, table):
     return rows
 
 
+session = None
+
+
+def start_worker(model):
+    global session
+    session = cutout.load_model(model) if model else None
+
+
 def save_photo(job):
     tile, raw = job
     im = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
@@ -74,6 +88,9 @@ def save_photo(job):
     patch = im.crop((int(w * .32), int(h * .24), int(w * .68), int(h * .38))).resize((60, 40))
     rgb = ImageStat.Stat(patch).median
     tag = hashlib.sha256(raw).hexdigest()[:6]
+    if session:
+        im = cutout.cut_out(session, im, ROOT / f"scripts/outlines/{tile}-{tag}.png")
+        tag += "c"
     im.save(ROOT / f"photos/full/{tile}-{tag}.webp", quality=86, method=5)
     im.thumbnail((560, 760))
     im.save(ROOT / f"photos/thumb/{tile}-{tag}.webp", quality=78, method=5)
@@ -82,6 +99,7 @@ def save_photo(job):
 
 def main():
     path = sys.argv[1]
+    model = sys.argv[2] if len(sys.argv) > 2 else None
     doc = Document(path)
     table = doc.sheets[0].tables[0]
     cells = [[clean(c.value) for c in row] for row in table.rows()]
@@ -108,7 +126,7 @@ def main():
         folder.mkdir(parents=True, exist_ok=True)
         for old in folder.glob("*.webp"):
             old.unlink()
-    with ProcessPoolExecutor() as pool:
+    with ProcessPoolExecutor(2, initializer=start_worker, initargs=(model,)) as pool:
         saved = {t: (tag, rgb) for t, tag, rgb in pool.map(save_photo, jobs)}
     for t in tiles:
         tag, rgb = saved.get(t["tile"], (None, None))
