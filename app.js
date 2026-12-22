@@ -117,10 +117,10 @@ const clayLine = t => `<span class="clay">${CLAY_COLOURS[t.clay] ? `<i style="ba
 /* The header shows a few pieces, and follows the colour that is chosen. */
 const PAINT = { Red: "#b23a26", Pink: "#d78f88", Purple: "#5b3346", Brown: "#7b4a26", Tan: "#c2a878", Green: "#3f7a5d", Blue: "#2f56a6", White: "#eceae4", Black: "#1b1b1d" };
 let walled = null;
-/* On Dip and Layering the header takes the color of the picture below it. Elsewhere it is neutral until a color is chosen. */
+/* On Dip and Layering the header takes the color of the picture below it. On Tiles it takes a chosen color. Otherwise it is part of the page. */
 function drawTop() {
   const top = document.querySelector(".top"), v = state.view;
-  top.style.cssText = v === "dip" ? $("dipper").style.cssText : v === "layering" ? $("mixer").style.cssText : state.colour ? fieldOf(PAINT[state.colour]) : "";
+  top.style.cssText = v === "dip" ? $("dipper").style.cssText : v === "layering" ? $("mixer").style.cssText : v === "tiles" && state.colour ? fieldOf(PAINT[state.colour]) : "";
   top.dataset.tint = !top.style.cssText ? "" : WHOLE.includes(v) ? v : "color";
 }
 function drawWall() {
