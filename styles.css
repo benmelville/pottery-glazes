@@ -120,7 +120,7 @@ select option { background: var(--bg); color: var(--ink); }
   #menu h2 { font-size: 22px; }
   #options button { min-height: 52px; }
 }
-@media (min-width: 1000px) {
+@media (min-width: 1300px) {
   .tools { grid-template-columns: minmax(260px, 1fr) auto; align-items: center; gap: 28px; }
   .search { margin-right: 0; } .pills { padding-left: 0; }
 }
@@ -156,31 +156,6 @@ select option { background: var(--bg); color: var(--ink); }
   .glaze { margin: 0; padding: 26px 24px; border-radius: 3px; }
   .glaze h2 { font-size: 36px; }
 }
-
-/* List: a catalogue index */
-.row { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; column-gap: 16px; align-content: center; padding: 10px 0; border-top: 1px solid var(--line); }
-.row:first-child { border-top: 1.5px solid var(--ink); }
-.row .plate { grid-row: 1 / span 4; align-self: center; }
-.row .plate.empty { font-size: 12px; text-align: center; padding: 6px; }
-.row > span:not(.plate) { grid-column: 2; font-size: 15px; color: var(--soft); }
-.row b { display: block; font-size: 22px; line-height: 1.06; font-weight: 600; font-stretch: 90%; letter-spacing: -.03em; color: var(--ink); }
-.row small { display: block; margin-top: 3px; font-size: 15px; }
-.row .what { align-self: end; margin-bottom: 5px; }
-.row .on, .row .move { display: flex; align-items: center; gap: 8px; }
-.row .dot { width: 13px; height: 13px; }
-.row .meter { margin: 0; color: var(--ink); }
-.row .no { grid-column: 3 !important; grid-row: 1; font-variant-numeric: tabular-nums; align-self: end; margin-bottom: 5px; }
-.row .how:empty, .row .move:empty { display: none; }
-@media (min-width: 700px) {
-  .row { grid-template-columns: 84px minmax(0, 1.5fr) minmax(0, 1.1fr) 5.5em 6.6em 2.4em; column-gap: 22px; align-items: center; padding: 12px 0; }
-  .row > span:not(.plate) { grid-column: auto; grid-row: 1; align-self: center; margin: 0; font-size: 16px; }
-  .row .plate { grid-row: 1; }
-  .row .what { grid-column: 2 !important; } .row .on { grid-column: 3 !important; } .row .how { grid-column: 4 !important; } .row .move { grid-column: 5 !important; }
-  .row .no { grid-column: 6 !important; text-align: right; }
-  .row b { font-size: 28px; }
-  .row .word { display: none; }
-}
-@media (hover: hover) { .row:hover .plate img { transform: scale(1.08); } }
 
 footer { margin: 56px var(--r) 0 var(--l); padding: 18px 0 calc(100px + var(--b)); border-top: 1.5px solid var(--ink); color: var(--soft); font-size: 14px; }
 footer p { margin: 0 0 6px; max-width: 66ch; }

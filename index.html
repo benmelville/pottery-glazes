@@ -23,7 +23,6 @@
   <nav aria-label="Views">
     <a href="#tiles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Tiles</a>
     <a href="#glazes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/></svg>Compare</a>
-    <a href="#table"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg>List</a>
   </nav>
   <button id="add" class="main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add tile</button>
   <div id="wall"></div>
@@ -34,6 +33,7 @@
 <form class="tools" role="search">
   <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20"/></svg><input id="q" type="search" placeholder="Search glazes, clay or tile number" aria-label="Search" autocomplete="off" enterkeyhint="search"></label>
   <div class="pills scroll">
+    <button id="colour" type="button" aria-haspopup="dialog"></button>
     <button id="clay" type="button" aria-haspopup="dialog"></button>
     <button id="runs" type="button" aria-haspopup="dialog"></button>
     <button id="layers" type="button" aria-haspopup="dialog"></button>
@@ -47,7 +47,6 @@
     <div id="view-tiles" class="grid"></div>
     <button id="sidebyside" class="main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6.500v14H4zM13.500 5H20v14h-6.500z"/></svg>Compare two tiles, left and right</button>
     <div id="view-glazes" class="groups" hidden></div>
-    <div id="view-table" class="rows" hidden></div>
   </section>
 </main>
 

@@ -19,7 +19,7 @@ function fieldOf(hex) {
   return `--c:${strong.toFixed(3)};--h:${((Math.atan2(B, A) * 180 / Math.PI + 360) % 360).toFixed(0)}`;
 }
 const isCut = t => !t.thumbUrl || Boolean(t.cut);
-const VIEWS = ["tiles", "glazes", "table"];
+const VIEWS = ["tiles", "glazes"];
 const LEVELS = ["Low", "Medium", "High"];
 
 const CLAY_COLOURS = { "Little Loafers (White)": "#e9dfc6", "Hazelnut Brown #211": "#bb9465", "Umbria Brown #266": "#75695d", "Scot's Red Clay": "#a84c31" };
@@ -114,18 +114,6 @@ function drawGroup(g) {
   return el;
 }
 
-const coats = n => n == null ? "" : `${esc(n)} ${n === 1 ? "coat" : "coats"}`;
-const row = t => {
-  const under = [t.top && `Top glaze: ${esc(t.top)}${t.topCoats == null ? "" : `, ${coats(t.topCoats)}`}`, t.notes && esc(t.notes)].filter(Boolean);
-  const level = LEVELS.indexOf(t.runs) + 1;
-  return keep("row", t, `<a class="row" href="#tile-${esc(t.tile)}">${plate(t)}
-  <span class="what"><b>${esc(nameOf(t))}</b>${under.map(u => `<small>${u}</small>`).join("")}</span>
-  <span class="on">${CLAY_COLOURS[t.clay] ? clayDot(t.clay) : ""}${esc(t.clay || "No clay recorded")}</span>
-  <span class="how">${[coats(t.bottomCoats), t.cone && `Cone ${esc(t.cone)}`].filter(Boolean).join(", ")}</span>
-  <span class="move">${t.runs ? `${level ? moveDots(level) : ""}<span>${esc(t.runs)}<span class="word"> movement</span></span>` : ""}</span>
-  <span class="no" aria-label="Tile ${esc(t.tile)}">${esc(t.tile)}</span></a>`);
-};
-
 /* Each view keeps its own elements and scroll position. */
 const drawn = {}, places = {};
 function drawView(list, sets) {
@@ -133,7 +121,6 @@ function drawView(list, sets) {
   drawn[state.view] = true;
   if (state.view === "tiles") $("view-tiles").replaceChildren(...list.map(t => keep("card", t, card(t))));
   if (state.view === "glazes") $("view-glazes").replaceChildren(...sets.map(drawGroup));
-  if (state.view === "table") $("view-table").replaceChildren(...list.map(row));
 }
 const refresh = () => { for (const v of VIEWS) drawn[v] = false; render(); };
 
@@ -170,7 +157,9 @@ const syncFields = () => { $("q").value = state.q; };
 const clayDot = c => `<i class="dot" style="background:${CLAY_COLOURS[c] || "transparent"}"></i>`;
 const moveDots = n => `<span class="meter" aria-hidden="true">${LEVELS.map((_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
 const coat = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${n > 1 ? '<path d="M4 9h11v11H4z"/><path d="M9 9V4h11v11h-5"/>' : '<path d="M5.500 5.500h13v13h-13z"/>'}</svg>`;
+const paintDot = f => `<i class="dot" style="background:${PAINT[f]}"></i>`;
 const FILTERS = {
+  colour: { title: "Glaze colour", all: "All colours", mark: () => `<span class="dots">${["Red", "Tan", "Green", "Blue"].map(paintDot).join("")}</span>`, choices: () => FAMILIES.map(f => [f, f, paintDot(f)]) },
   clay: { title: "Clay body", all: "All clays", mark: () => `<span class="dots">${CLAYS.slice(0, 4).map(clayDot).join("")}</span>`, choices: () => CLAYS.map(c => [c, c, clayDot(c)]) },
   runs: { title: "Movement", all: "All movement", mark: () => moveDots(0), choices: () => [...LEVELS.map((l, i) => [l, `${l} movement`, moveDots(i + 1)]), ["none", "Movement not recorded", moveDots(0)]] },
   layers: { title: "Layers", all: "All layers", mark: () => coat(2), choices: () => [["single", "Single glaze", coat(1)], ["layered", "With a top glaze", coat(2)]] },
@@ -195,7 +184,7 @@ function openMenu(id) {
   $("options").innerHTML = [...(f.all ? [["", f.all, f.mark()]] : []), ...f.choices()].map(([v, name, mark]) =>
     `<button type="button" value="${esc(v)}" aria-pressed="${v === was}">${mark ? `<span class="mark">${mark}</span>` : ""}<b>${esc(name)}</b>${id === "sort" ? "" : `<small>${count(v)}</small>`}<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></button>`).join("");
   const at = $(id).getBoundingClientRect();
-  menu.style.cssText = roomy.matches ? `top:${at.bottom + 8}px;left:${Math.max(12, Math.min(at.left, innerWidth - 352))}px` : "";
+  menu.style.cssText = roomy.matches ? `top:${at.bottom + 8}px;max-height:${Math.max(260, innerHeight - at.bottom - 20)}px;left:${Math.max(12, Math.min(at.left, innerWidth - 352))}px` : "";
   slideIn(menu);
 }
 function closeMenu() { if (menuFor) { menuFor = null; slideOut($("menu")); } }
@@ -750,7 +739,7 @@ Store.watch((list, sure) => {
   rebuild();
   if ((current() && !sheetOpen) || (!duel && location.hash.startsWith("#compare-"))) route();
 }, () => { $("saved").textContent = "Tiles you added can't be reached right now, so only the spreadsheet tiles may be showing."; });
-const boot = saved => { if (saved?.view) Object.assign(state, saved); syncFields(); refresh(); route(); };
+const boot = saved => { if (VIEWS.includes(saved?.view)) Object.assign(state, saved); syncFields(); refresh(); route(); };
 window.claude?.hot?.snapshot?.(() => ({ ...state }));
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot();
 addEventListener("hashchange", route);
