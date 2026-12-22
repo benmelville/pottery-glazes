@@ -19,14 +19,15 @@ function fieldOf(hex) {
   return `--c:${strong.toFixed(3)};--h:${((Math.atan2(B, A) * 180 / Math.PI + 360) % 360).toFixed(0)}`;
 }
 const isCut = t => !t.thumbUrl || Boolean(t.cut);
-const VIEWS = ["tiles", "glazes"];
+const VIEWS = ["tiles", "glazes", "layering", "dip"];
+const WHOLE = ["layering", "dip"]; // screens that ignore search and filters
 const LEVELS = ["Low", "Medium", "High"];
 
 const CLAY_COLOURS = { "Little Loafers (White)": "#e9dfc6", "Hazelnut Brown #211": "#bb9465", "Umbria Brown #266": "#75695d", "Scot's Red Clay": "#a84c31" };
 const FAMILIES = Object.keys(window.COLOURS);
 
 const EASE = "cubic-bezier(.32, .72, 0, 1)";
-const state = { view: "tiles", q: "", colour: "", clay: "", runs: "", layers: "", sort: "tile" };
+const state = { view: "tiles", q: "", colour: "", clay: "", runs: "", layers: "", sort: "tile", fav: false, mix: null, dip: null };
 let shown = [];
 let openedHere = false;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -68,11 +69,12 @@ function drawWall() {
   if (!calm.matches) [...$("wall").children].forEach((a, i) => a.firstChild.animate([{ transform: "translateY(22%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 620, delay: (first ? 80 : 0) + i * 45, easing: EASE, fill: "backwards" }));
 }
 
-const card = t => `<a class="card" href="#tile-${esc(t.tile)}">${plate(t)}
+const card = t => `<div class="cell"><a class="card" href="#tile-${esc(t.tile)}">${plate(t)}
   <span class="text"><b>${esc(nameOf(t))}</b>
   ${t.top ? `<span>Top: ${esc(t.top)}</span>` : ""}
   ${clayLine(t)}
-  <span class="foot">Tile ${esc(t.tile)}${t.runs ? `, ${key(t.runs)} movement` : ""}</span></span></a>`;
+  <span class="foot">Tile ${esc(t.tile)}${t.runs ? `, ${key(t.runs)} movement` : ""}</span></span></a><button class="heart" type="button" data-heart="${esc(t.tile)}">${HEART}</button></div>`;
+const HEART = document.querySelector("#heart").innerHTML;
 
 const wordsOf = q => key(q).split(/\s+/).filter(Boolean);
 function matches(t, words) {
@@ -83,6 +85,7 @@ function matches(t, words) {
 function filtered() {
   const words = wordsOf(state.q);
   const out = tiles.filter(t => {
+    if (state.fav && !favourites.has(t.tile)) return false;
     if (state.colour && !coloursOf(t).includes(state.colour)) return false;
     if (state.clay && t.clay !== state.clay) return false;
     if (state.runs && (state.runs === "none" ? t.runs : t.runs !== state.runs)) return false;
@@ -121,6 +124,9 @@ function drawView(list, sets) {
   drawn[state.view] = true;
   if (state.view === "tiles") $("view-tiles").replaceChildren(...list.map(t => keep("card", t, card(t))));
   if (state.view === "glazes") $("view-glazes").replaceChildren(...sets.map(drawGroup));
+  if (state.view === "layering") drawLayering();
+  if (state.view === "dip") drawDip();
+  drawHearts();
 }
 const refresh = () => { for (const v of VIEWS) drawn[v] = false; render(); };
 
@@ -138,17 +144,19 @@ function render() {
   drawWall();
   const list = filtered();
   const sets = state.view === "glazes" ? groups(list) : null;
-  shown = sets ? sets.flat() : list;
-  for (const v of VIEWS) $(`view-${v}`).hidden = v !== state.view || !list.length;
+  shown = WHOLE.includes(state.view) ? tiles : sets ? sets.flat() : list;
+  for (const v of VIEWS) $(`view-${v}`).hidden = v !== state.view || (!list.length && !WHOLE.includes(v));
   drawView(list, sets);
-  const narrowed = state.q.trim() || state.colour || state.clay || state.runs || state.layers;
+  const narrowed = state.q.trim() || state.colour || state.clay || state.runs || state.layers || state.fav;
   const n = list.length;
   const named = sets ? sets.filter(g => g[0].bottom).length : 0;
-  $("count").innerHTML = (n ? `${n} ${n === 1 ? "tile" : "tiles"}${named ? ` in ${named} ${named === 1 ? "glaze" : "glazes"}` : ""}` : "No tiles match these filters.")
+  $("count").innerHTML = (n ? `${n} ${n === 1 ? "tile" : "tiles"}${named ? ` in ${named} ${named === 1 ? "glaze" : "glazes"}` : ""}` : state.fav && !favourites.size ? "No favourites yet. Tap the heart on any tile to keep it here." : "No tiles match these filters.")
     + (narrowed ? `<button type="button" id="clear">Clear filters</button>` : "");
   document.querySelectorAll("nav a").forEach(a => a.hash.slice(1) === state.view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   document.querySelectorAll("#colours button").forEach(b => b.setAttribute("aria-pressed", b.value === state.colour));
   drawFilters();
+  $("fav").setAttribute("aria-pressed", state.fav);
+  $("fav").classList.toggle("on", state.fav);
 }
 
 const syncFields = () => { $("q").value = state.q; };
@@ -196,6 +204,7 @@ const nowTile = () => pages[now];
 
 function tileHTML(t) {
   const same = t.bottom ? tiles.filter(o => o !== t && key(o.bottom) === key(t.bottom) && key(o.top) === key(t.top)) : [];
+  const guesses = t.bottom && !t.top ? PRE.clays.filter(c => c !== t.clay && !same.some(o => o.clay === c) && madeFor(key(t.bottom), c)) : [];
   const level = LEVELS.indexOf(t.runs) + 1;
   const meter = level ? `<span class="meter" aria-hidden="true">${LEVELS.map((_, i) => `<i class="${i < level ? "on" : ""}"></i>`).join("")}</span>` : "";
   return `<div class="spread">` + (hasPhoto(t)
@@ -207,7 +216,7 @@ function tileHTML(t) {
       return `<div><dt>${esc(label)}</dt><dd${v == null ? ' class="none"' : ""}>${v == null ? "Not recorded" : esc(v)}${label === "Runs/Movement" ? meter : ""}</dd></div>`;
     }).join("")}</dl>
     ${hasPhoto(t) ? "" : `<button class="edit main" type="button">Add photo and details</button>`}
-    ${same.length ? `<h3>Same glaze on other clays</h3><div class="set">${same.map(o => `<a href="#tile-${esc(o.tile)}" data-swap>${plate(o)}<p>${esc(o.clay)}</p></a>`).join("")}</div>` : ""}</div></div>`;
+    ${same.length || guesses.length ? `<h3>Same glaze on other clays</h3><div class="set">${same.map(o => `<a href="#tile-${esc(o.tile)}" data-swap>${plate(o)}<p>${esc(o.clay)}</p></a>`).join("")}${guesses.map(c => `<button type="button" data-guess="${esc(key(t.bottom))}" value="${esc(c)}"><span class="plate" style="${fieldOf(t.color)}"><img src="${madeFor(key(t.bottom), c).src}" alt="AI-made preview on ${esc(c)}" decoding="async"></span><p>${esc(c)}<small>AI-made preview</small></p></button>`).join("")}</div>` : ""}</div></div>`;
 }
 
 /* Only the page in view and its neighbours hold content. */
@@ -231,6 +240,7 @@ function setNow(i) {
   el.classList.add("now");
   fillNear(i);
   $("sheet").setAttribute("aria-label", nameOf(pages[i]));
+  drawHearts();
   $("versus").hidden = !hasPhoto(pages[i]);
   $("place").textContent = `${i + 1} of ${pages.length}`;
   $("prev").disabled = i === 0;
@@ -319,7 +329,7 @@ function route() {
 }
 
 /* Left and right: two rows of pieces that swipe on their own, with the details lined up below. */
-let duel = null, able = [], duelHere = false, choosing = 0, settle2;
+let duel = null, able = [], duelHere = false, picking = null, settle2;
 const sides = [$("side-0"), $("side-1")];
 const hashOf = pair => `#compare-${pair[0].tile}-${pair[1].tile}`;
 function startDuel(t) {
@@ -396,7 +406,15 @@ sides.forEach((s, n) => {
     const r = s.getBoundingClientRect(), on = $("duel").classList.toggle("close-up");
     if (on) $("duel").style.setProperty("--at", `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`);
   });
-  $(`who-${n}`).addEventListener("click", () => openPicker(n));
+  $(`who-${n}`).addEventListener("click", () => openPicker({
+    title: n ? "Right tile" : "Left tile", list: able, chosen: duel[n], line: clayLine,
+    choose: t => {
+      const pair = [...duel];
+      pair[n] = t;
+      clearTimeout(settle2);
+      location.replace(hashOf(pair));
+    },
+  }));
 });
 $("versus").addEventListener("click", () => startDuel(nowTile()));
 $("sidebyside").addEventListener("click", () => startDuel(shown.find(hasPhoto) || tiles.find(hasPhoto)));
@@ -405,17 +423,17 @@ const leaveDuel = () => { clearTimeout(settle2); duelHere ? history.back() : loc
 $("unduel").addEventListener("click", leaveDuel);
 $("duel").addEventListener("cancel", e => { if (e.target === $("duel")) { e.preventDefault(); leaveDuel(); } });
 
-function openPicker(n) {
-  choosing = n;
-  $("pickname").textContent = n ? "Right tile" : "Left tile";
+function openPicker(how) {
+  picking = how;
+  $("pickname").textContent = how.title;
   $("pickq").value = "";
   drawPicks();
   slideIn($("picker"));
   $("picks").scrollTop = 0;
 }
 function drawPicks() {
-  const words = wordsOf($("pickq").value), found = able.filter(t => matches(t, words));
-  $("picks").innerHTML = found.length ? `<div class="set">${found.map(t => `<button type="button" value="${esc(t.tile)}" aria-pressed="${t === duel[choosing]}">${plate(t)}<b>${esc(nameOf(t))}</b><small>${clayLine(t)}</small></button>`).join("")}</div>` : "<p>No tiles match that search.</p>";
+  const words = wordsOf($("pickq").value), found = picking.list.filter(t => matches(t, words));
+  $("picks").innerHTML = found.length ? `<div class="set">${found.map(t => `<button type="button" value="${picking.list.indexOf(t)}" aria-pressed="${t === picking.chosen || Boolean(t.none && !picking.chosen)}">${t.none ? `<span class="plate empty">None</span>` : plate(t)}<b>${esc(nameOf(t))}</b><small>${picking.line(t)}</small></button>`).join("")}</div>` : "<p>No tiles match that search.</p>";
 }
 $("pickq").addEventListener("input", drawPicks);
 $("unpick").addEventListener("click", () => slideOut($("picker")));
@@ -423,12 +441,376 @@ $("picker").addEventListener("cancel", e => { if (e.target === $("picker")) { e.
 $("picks").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
-  const pair = [...duel];
-  pair[choosing] = byTile.get(Number(b.value));
-  clearTimeout(settle2);
-  location.replace(hashOf(pair));
+  picking.choose(picking.list[Number(b.value)]);
   slideOut($("picker"));
 });
+
+/* Favourites */
+const favourites = new Set();
+function drawHearts() {
+  const set = (b, tile) => { b.setAttribute("aria-pressed", favourites.has(tile)); b.setAttribute("aria-label", `Favourite tile ${tile}`); };
+  for (const { el } of kept.values()) { const b = el.querySelector("[data-heart]"); if (b) set(b, Number(b.dataset.heart)); }
+  if (nowTile()) set($("heart"), nowTile().tile);
+}
+let toastEnd;
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").hidePopover?.(); $("toast").showPopover?.();
+  clearTimeout(toastEnd);
+  toastEnd = setTimeout(() => $("toast").hidePopover?.(), 3500);
+}
+const waiting = new Map();
+async function toggleHeart(tile, b) {
+  const on = !favourites.has(tile);
+  on ? favourites.add(tile) : favourites.delete(tile);
+  drawHearts();
+  if (state.fav) refresh();
+  if (on && !calm.matches) b.firstElementChild.animate([{ transform: "scale(.6)" }, { transform: "scale(1.25)" }, { transform: "none" }], { duration: 320, easing: "ease-out" });
+  // One save at a time for each tile, so quick taps end in the right state.
+  const job = (waiting.get(tile) || Promise.resolve()).then(() => Store.favourite(tile, on));
+  waiting.set(tile, job.catch(() => {}));
+  try { await job; } catch (err) {
+    on ? favourites.delete(tile) : favourites.add(tile);
+    refresh(); drawHearts();
+    toast(err.friendly ? err.message : "That favourite didn't save. Check your connection and try again.");
+  }
+}
+$("list").addEventListener("click", e => { const b = e.target.closest("[data-heart]"); if (b) toggleHeart(Number(b.dataset.heart), b); });
+$("heart").addEventListener("click", e => toggleHeart(nowTile().tile, e.currentTarget));
+$("fav").addEventListener("click", () => { state.fav = !state.fav; refresh(); });
+
+/* Layering: a top glaze, a glaze underneath and a clay. Shows the real tile, or a marked preview. */
+const PRE = window.PREVIEWS;
+let glazes = new Map(), layered = [];
+function readLayers() {
+  const alone = tiles.filter(t => t.bottom && !t.top), plain = s => key(s).replace(/[^a-z0-9]+/g, " ").trim();
+  glazes = new Map();
+  for (const t of [...alone.filter(hasPhoto), ...alone]) if (!glazes.has(key(t.bottom))) glazes.set(key(t.bottom), t);
+  // The spreadsheet shortens some names, such as "Pink Gloss" for "Mayco Pink Gloss".
+  const find = name => {
+    if (glazes.has(key(name))) return key(name);
+    const p = plain(name), near = [...glazes.keys()].filter(g => plain(g).endsWith(` ${p}`) || p.startsWith(`${plain(g)} `));
+    if (near.length === 1) return near[0];
+    glazes.set(key(name), { bottom: name });
+    return key(name);
+  };
+  layered = tiles.filter(t => t.bottom && t.top).flatMap(t => {
+    const [under, over] = window.LAYERED[key(t.bottom)] || [t.bottom, [t.top]];
+    return over.map(o => ({ t, under: find(under), over: find(o) }));
+  });
+  const rank = g => colourRank.get(glazes.get(g).tile) ?? 9999;
+  glazes = new Map([...glazes].sort(([a], [b]) => rank(a) - rank(b)));
+}
+const glazeName = g => glazes.get(g)?.bottom || "";
+const single = (g, clay) => tiles.find(t => !t.top && key(t.bottom) === g && t.clay === clay && hasPhoto(t));
+const madeFor = (g, clay) => {
+  const id = `${tiles.find(t => !t.top && key(t.bottom) === g && t.clay === PRE.clays[0])?.tile}-${PRE.clays.indexOf(clay)}`;
+  return PRE.made.includes(id) ? { src: `photos/sim/ai-${id}.webp`, edge: PRE.edges[PRE.shapes[PRE.clays.indexOf(clay)]] } : null;
+};
+const EDGE = { x: [.15, .85], y: [.52, .52], box: [.12, .08, .88, .92] };
+const edgeOf = t => BASE.get(t.tile)?.photo === t.photo && !t.thumbUrl && PRE.edges[t.tile] || EDGE;
+
+function setMix(change, show) {
+  Object.assign(state.mix, change);
+  drawMix();
+  if (show) $("mixer").scrollIntoView({ block: "start", behavior: calm.matches ? "instant" : "smooth" });
+}
+const MARK = `<span class="stamp">AI-made preview</span>`;
+
+/* Paints the top glaze, taken from its own tile, over the upper part of the lower glaze. */
+function paintLayer(canvas, base, be, top, te, share = .6) {
+  const w = canvas.width = 640, h = canvas.height = 800, g = canvas.getContext("2d");
+  const L = Object.assign(document.createElement("canvas"), { width: w, height: h }), l = L.getContext("2d");
+  const M = Object.assign(document.createElement("canvas"), { width: w, height: h }), m = M.getContext("2d");
+  const [x0, y0, x1, y1] = be.box.map((v, i) => v * (i % 2 ? h : w)), low = Math.min(...be.y) * h, cut = y0 + (low - y0) * share;
+  const W = top.naturalWidth, H = top.naturalHeight, inset = (te.box[2] - te.box[0]) * .14;
+  const sx = (te.box[0] + inset) * W, sy = (te.box[1] + .045) * H, sw = (te.box[2] - te.box[0] - inset * 2) * W, sh = (Math.min(...te.y) - .02) * H - sy;
+  g.drawImage(base, 0, 0, w, h);
+  const wide = x1 - x0 + 12, tall = cut - y0 + 50;
+  if (te.hole) {
+    // Tiles with a hanging hole: use the clean part beside it, mirrored to fill the width.
+    const bw = (te.box[2] - te.box[0]) * W, px = te.box[0] * W + bw * .68, pw = bw * .22;
+    l.drawImage(top, px, sy, pw, sh, x0 - 6 + wide / 2, y0 - 6, wide / 2, tall);
+    l.save(); l.translate(x0 - 6 + wide / 2 + 1, 0); l.scale(-1, 1);
+    l.drawImage(top, px, sy, pw, sh, 0, y0 - 6, wide / 2 + 1, tall); l.restore();
+  } else l.drawImage(top, sx, sy, sw, sh, x0 - 6, y0 - 6, wide, tall);
+  l.globalCompositeOperation = "soft-light"; l.globalAlpha = .6; l.drawImage(base, 0, 0, w, h);
+  l.globalCompositeOperation = "source-over"; l.globalAlpha = .2; l.drawImage(base, 0, 0, w, h);
+  l.globalAlpha = 1;
+  // A soft, uneven lower edge, as if the top glaze had run a little.
+  m.shadowColor = "#000"; m.shadowBlur = 16; m.shadowOffsetY = h * 2;
+  m.beginPath(); m.moveTo(-40, -h * 2 - 40); m.lineTo(w + 40, -h * 2 - 40);
+  for (let x = w + 40; x >= -40; x -= 8) m.lineTo(x, cut - h * 2 + Math.sin(x / 47 + W) * 7 + Math.sin(x / 19 + 2) * 4 + Math.sin(x / 101) * 9);
+  m.fill();
+  l.globalCompositeOperation = "destination-in"; l.drawImage(M, 0, 0);
+  for (let i = 0; i < 3; i++) l.drawImage(base, 0, 0, w, h);
+  g.drawImage(L, 0, 0);
+}
+
+// Clay changes a glaze's colour, so both glazes come from this clay: a real tile, or a preview made for it.
+const look = (g, clay) => {
+  const t = single(g, clay);
+  return t && isCut(t) ? { src: full(t), small: thumb(t), edge: edgeOf(t) } : madeFor(g, clay);
+};
+const clayButtons = clay => PRE.clays.map(c => `<button type="button" value="${esc(c)}" aria-pressed="${c === clay}">${clayDot(c)}<span>${esc(c.replace(/ [(#].*/, ""))}</span></button>`).join("");
+let mixing = 0;
+async function drawMix() {
+  const { under, over, clay } = state.mix, turn = ++mixing, lower = glazes.get(under), upper = glazes.get(over);
+  $("mixer").style.cssText = fieldOf((upper || lower).color);
+  const small = g => { const l = g && look(g, clay); return l && `<span class="plate"><img class="in" src="${esc(l.small || l.src)}" alt=""></span>`; };
+  const layer = (label, t, none) => `${t && hasPhoto(t) ? small(key(t.bottom)) || plate(t) : `<span class="plate empty"></span>`}<span><small>${label}</small><b>${esc(t?.bottom || none)}</b></span>${chevron}`;
+  $("mix-over").innerHTML = layer("On top", upper, "No top glaze");
+  $("mix-under").innerHTML = layer("Underneath", lower, "");
+  $("mix-clay").innerHTML = clayButtons(clay);
+  document.querySelectorAll("#chart .pick").forEach(p => p.remove());
+  drawPick();
+
+  const real = over ? layered.find(p => p.under === under && p.over === over && p.t.clay === clay)?.t : single(under, clay);
+  const name = `${over ? `${glazeName(over)} over ` : ""}${glazeName(under)} on ${clay}`, box = $("result");
+  const extra = over ? `<button type="button" data-act="flip">Swap layers</button>` : "";
+  if (real) {
+    box.innerHTML = hasPhoto(real) ? `<a href="#tile-${esc(real.tile)}"${isCut(real) ? "" : ` class="whole"`}><img src="${esc(full(real))}" alt="${esc(name)}"></a><span class="stamp real">Your real tile</span>` : "<p>No photo yet</p>";
+    $("verdict").innerHTML = `<p>You have tested this. It is tile ${esc(real.tile)}.</p><a class="main" href="#tile-${esc(real.tile)}">Open tile ${esc(real.tile)}</a>${extra}`;
+    return;
+  }
+  const usable = t => t && hasPhoto(t);
+  const cover = over && (look(over, clay) || usable(upper) && { src: full(upper), edge: edgeOf(upper), rough: true });
+  const base = look(under, clay) || usable(lower), can = base && (!over || cover);
+  $("verdict").innerHTML = `<p>${can ? `You haven't tested this yet. This picture is an estimate made by AI from your own photos, ${look(under, clay) && !cover?.rough ? `with the colours adjusted for ${esc(clay)}` : "but one of these glazes hasn't been measured on this clay, so its colour may shift"}. It is not a fired tile. Real glazes react in the kiln and can look very different.` : "You haven't tested this yet, and there isn't enough to go on for a preview."}</p><button class="main" type="button" data-act="add">Add this test</button>${extra}`;
+  if (!can) return void (box.innerHTML = "<p>No preview for this one</p>");
+  try {
+    const [b, t] = await Promise.all([dipLook(under, clay), cover && picture(cover.src)]);
+    if (turn !== mixing) return;
+    const c = document.createElement("canvas");
+    c.setAttribute("role", "img");
+    c.setAttribute("aria-label", `AI-made preview of ${name}`);
+    if (cover) paintLayer(c, b.after, b.edge, t, cover.edge);
+    else { c.width = 640; c.height = 800; c.getContext("2d").drawImage(b.after, 0, 0, 640, 800); }
+    box.innerHTML = MARK;
+    box.prepend(c);
+    if (!calm.matches) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+  } catch { if (turn === mixing) box.innerHTML = "<p>That preview couldn't load. Check your connection.</p>"; }
+}
+
+const order = () => [...glazes.keys()];
+function drawPick() {
+  const all = order(), i = all.indexOf(state.mix.over || state.mix.under), j = all.indexOf(state.mix.under), plan = document.querySelector("#chart .squares");
+  if (!plan) return;
+  plan.insertAdjacentHTML("beforeend", `<i class="pick" style="--i:${i};--j:${j}"></i>`);
+  document.querySelectorAll("#chart [data-over]").forEach(b => b.classList.toggle("now", b.dataset.over === all[i]));
+  document.querySelectorAll("#chart [data-under]").forEach(b => b.classList.toggle("now", b.dataset.under === all[j]));
+}
+function drawLayering() {
+  readLayers();
+  const all = order(), mix = state.mix;
+  if (!mix || !glazes.has(mix.under) || (mix.over && !glazes.has(mix.over))) {
+    const first = layered.find(p => hasPhoto(p.t) && p.under !== p.over);
+    state.mix = first ? { under: first.under, over: first.over, clay: first.t.clay } : { under: all[0], over: "", clay: PRE.clays[0] };
+  }
+  const tested = [...new Set(layered.map(p => p.t))];
+  $("layered").innerHTML = tested.length ? `<h2>Layers you have tested</h2><div class="set">${tested.map(t => `<a href="#tile-${esc(t.tile)}">${plate(t)}<b>${esc(t.top)}</b><p>over ${esc(t.bottom)}</p></a>`).join("")}</div>` : "";
+  const at = (i, j) => `style="--i:${i};--j:${j}"`;
+  const squares = all.map((g, n) => hasPhoto(glazes.get(g)) ? `<span class="sq" ${at(n, n)}>${plate(glazes.get(g))}</span>` : "").join("")
+    + layered.map(p => `<span class="sq tested" ${at(all.indexOf(p.over), all.indexOf(p.under))}>${hasPhoto(p.t) ? plate(p.t) : ""}</span>`).join("");
+  $("chart").innerHTML = `<div class="plan" style="--n:${all.length}"><div class="corner"><span>On top</span><span>Underneath</span></div>
+    <div class="overs">${all.map(g => `<button type="button" data-over="${esc(g)}"><span>${esc(glazeName(g))}</span></button>`).join("")}</div>
+    <div class="unders">${all.map(g => `<button type="button" data-under="${esc(g)}"><span>${esc(glazeName(g))}</span></button>`).join("")}</div>
+    <div class="squares">${squares}</div></div>`;
+  drawMix();
+}
+$("chart").addEventListener("click", e => {
+  const b = e.target.closest("button"), plan = e.target.closest(".squares");
+  if (b) return setMix(b.dataset.over ? { over: b.dataset.over === state.mix.under ? "" : b.dataset.over } : { under: b.dataset.under, over: state.mix.over === b.dataset.under ? "" : state.mix.over });
+  if (!plan) return;
+  const r = plan.getBoundingClientRect(), all = order(), size = r.width / all.length;
+  const over = all[Math.floor((e.clientX - r.left) / size)], under = all[Math.floor((e.clientY - r.top) / size)];
+  if (!over || !under) return;
+  const hit = layered.find(p => p.over === over && p.under === under);
+  setMix({ under, over: over === under ? "" : over, ...(hit ? { clay: hit.t.clay } : {}) }, true);
+});
+$("mix-clay").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setMix({ clay: b.value }); });
+const pickGlaze = over => {
+  const list = order().map(g => glazes.get(g)).filter(t => !over || key(t.bottom) !== state.mix.under);
+  openPicker({
+    title: over ? "Glaze on top" : "Glaze underneath", list: over ? [{ none: true, bottom: "No top glaze" }, ...list] : list,
+    chosen: over ? glazes.get(state.mix.over) : glazes.get(state.mix.under), line: () => "",
+    choose: t => setMix(over ? { over: t.none ? "" : key(t.bottom) } : { under: key(t.bottom), over: state.mix.over === key(t.bottom) ? "" : state.mix.over }),
+  });
+};
+$("mix-over").addEventListener("click", () => pickGlaze(true));
+$("mix-under").addEventListener("click", () => pickGlaze(false));
+$("verdict").addEventListener("click", e => {
+  const act = e.target.closest("[data-act]")?.dataset.act, { under, over, clay } = state.mix;
+  if (act === "flip") setMix({ under: over, over: under });
+  if (act === "add") openForm(null, { bottom: glazeName(under), top: glazeName(over), clay });
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-guess]");
+  if (!b) return;
+  readLayers();
+  state.mix = { under: b.dataset.guess, over: "", clay: b.value };
+  drawn.layering = false;
+  if (state.view === "layering") refresh();
+  location.hash = "layering";
+  scrollTo(0, 0);
+});
+
+/* Dip: a bare tile goes into a bucket of the glaze, upside down, and comes out coated. */
+const dipCanvas = $("dipcanvas"), SHAPE = { ...PRE.shapes, 0: 4 };
+let dipping = 0, dipScene = null;
+
+function drawDip() {
+  readLayers();
+  if (!state.dip || !hasPhoto(glazes.get(state.dip.glaze) || {})) state.dip = { glaze: key((byTile.get(3) || tiles.find(hasPhoto)).bottom), clay: PRE.clays[0] };
+  startDip();
+}
+
+/* What the dipped tile looks like: a real tile, a preview for this clay, or the glaze painted on a tile of this clay. */
+async function dipLook(g, clay) {
+  const t = single(g, clay), bareOf = n => `photos/bare/bare-${n}.webp`, n = PRE.clays.indexOf(clay);
+  if (t && isCut(t) && edgeOf(t) !== EDGE) {
+    const [after, before] = await Promise.all([picture(full(t)), picture(bareOf(t.tile))]);
+    return { after, before, edge: edgeOf(t), real: t };
+  }
+  const made = !t && madeFor(g, clay);
+  if (made) {
+    const [after, before] = await Promise.all([picture(made.src), picture(bareOf(SHAPE[n]))]);
+    return { after, before, edge: made.edge };
+  }
+  const own = t || glazes.get(g), edge = PRE.edges[SHAPE[n]];
+  const [before, top] = await Promise.all([picture(bareOf(SHAPE[n])), picture(full(own))]);
+  const after = document.createElement("canvas");
+  paintLayer(after, before, edge, top, edgeOf(own), 1);
+  return { after, before, edge, own: t, rough: true };
+}
+
+async function startDip() {
+  const { glaze, clay } = state.dip, turn = ++dipping, t = glazes.get(glaze);
+  $("dipper").style.cssText = fieldOf(t.color);
+  $("dip-glaze").innerHTML = `${plate(t)}<span><small>Glaze</small><b>${esc(t.bottom)}</b></span>${chevron}`;
+  $("dip-clay").innerHTML = clayButtons(clay);
+  $("dipstamp").textContent = "";
+  $("dipstamp").classList.remove("real");
+  $("dip-note").innerHTML = "";
+  let look;
+  try { look = await dipLook(glaze, clay); } catch {
+    if (turn === dipping) $("dip-note").innerHTML = `<p>That tile couldn't load. Check your connection.</p><button class="main" type="button" data-act="dip">Try again</button>`;
+    return;
+  }
+  if (turn !== dipping) return;
+  dipCanvas.setAttribute("aria-label", `${t.bottom} on ${clay}`);
+  const { real, own } = look, open = real || own;
+  $("dipstamp").textContent = real ? "" : "AI-made preview";
+  $("dip-note").innerHTML = `<p>${real ? `It comes out as your real tile, number ${esc(real.tile)}.` : `The finished tile is an estimate made by AI from your own photos${look.rough ? ". This glaze hasn't been measured on this clay, so its colour may shift" : `, with the colour adjusted for ${esc(clay)}`}. Real glazes react in the kiln and can look very different.`}</p>
+    ${open ? `<a class="other" href="#tile-${esc(open.tile)}">Open tile ${esc(open.tile)}</a>` : ""}`;
+  if (!real && own) $("dip-note").firstChild.textContent = "The finished tile is made by AI, by painting the glaze from your photo onto a bare tile. Open the tile to see your real one.";
+  dipScene = scene(look);
+  const began = performance.now(), length = calm.matches ? 0 : DIP.end;
+  const tick = now => {
+    if (turn !== dipping || state.view !== "dip") return;
+    const at = Math.min(now - began, length);
+    dipScene(calm.matches ? DIP.end : Math.max(at, 0));
+    if (at < length) return void requestAnimationFrame(tick);
+    if (real) { $("dipstamp").textContent = "Your real tile"; $("dipstamp").classList.add("real"); }
+    dipScene.done = true;
+  };
+  requestAnimationFrame(tick);
+}
+
+const DIP = { down: 500, under: 1500, up: 2300, out: 3500, turn: 4000, end: 5200 };
+function scene({ after, before, edge }) {
+  const g = dipCanvas.getContext("2d"), fresh = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const tile = fresh(640, 800), k = tile.getContext("2d");
+  const part = (a, b, t) => Math.min(1, Math.max(0, (t - a) / (b - a))), ease = x => x * x * (3 - 2 * x);
+  const [x0, y0, x1] = edge.box, low = Math.min(...edge.y), line = edge.y.reduce((a, b) => a + b) / edge.y.length;
+  // The liquid takes its colour from the glaze itself: a patch shrunk to a few pixels, then stretched smooth.
+  const dot = fresh(5, 4), wet = fresh(640, 800), sw = after.naturalWidth || after.width, sh = after.naturalHeight || after.height;
+  dot.getContext("2d").drawImage(after, (x0 + (x1 - x0) * .2) * sw, (low - (low - y0) * .4) * sh, (x1 - x0) * .6 * sw, (low - y0) * .3 * sh, 0, 0, 5, 4);
+  const u = wet.getContext("2d");
+  u.imageSmoothingQuality = "high";
+  u.drawImage(dot, .5, .5, 4, 3, 0, 0, 640, 800);
+
+  return t => {
+    const r = dipCanvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2), W = r.width, H = r.height;
+    if (!W) return;
+    const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+    if (dipCanvas.width !== pw || dipCanvas.height !== ph) { dipCanvas.width = pw; dipCanvas.height = ph; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const ink = getComputedStyle(dipCanvas).color, small = Math.min(H * .64, W * .95), big = Math.min(H, W / .8);
+    const surface = H * .7, liquid = g.createPattern(wet, "repeat");
+    const inside = ease(part(DIP.down, DIP.under, t)) * (1 - ease(part(DIP.up, DIP.out, t))), turned = ease(part(DIP.turn, DIP.end, t));
+    const coat = part(DIP.under, DIP.up, t), dry = ease(part(DIP.out, DIP.end, t));
+
+    // The tile as it is now: bare, wet, or finished.
+    k.globalCompositeOperation = "source-over"; k.globalAlpha = 1;
+    k.clearRect(0, 0, 640, 800);
+    k.drawImage(coat < 1 ? before : after, 0, 0, 640, 800);
+    if (coat > 0 && coat < 1) { k.globalAlpha = coat; k.drawImage(after, 0, 0, 640, 800); }
+    if (coat > 0 && dry < 1) {
+      k.save();
+      k.beginPath(); k.moveTo(0, 0); k.lineTo(640, 0);
+      for (let i = 12; i >= 0; i--) k.lineTo((edge.x[0] + (edge.x[1] - edge.x[0]) * i / 12) * 640 + (i === 12 ? 90 : i ? 0 : -90), (edge.y[i] - .008) * 800);
+      k.closePath(); k.clip();
+      k.globalCompositeOperation = "source-atop";
+      k.globalAlpha = coat * (1 - dry) * .72; k.drawImage(wet, 0, 0);
+      const shine = k.createLinearGradient(x0 * 640, 0, x1 * 640, 0);
+      for (const [p, a] of [[0, 0], [.16, .1], [.24, .55], [.31, .1], [.8, 0], [.9, .22], [1, 0]]) shine.addColorStop(p, `rgba(255,255,255,${a})`);
+      k.globalAlpha = coat * (1 - dry) * .8; k.fillStyle = shine; k.fillRect(0, 0, 640, 800);
+      k.restore();
+    }
+
+    const away = turned * H * .5, y = surface + away, rx = Math.min(W / 2 - 14, small * .47), ry = rx * .17, cx = W / 2;
+    const high = surface - H * .045 - (.5 - y0) * small, deep = surface - (.5 - line) * small;
+    const size = small + (big - small) * turned, ty = (high + (deep - high) * inside) * (1 - turned) + H / 2 * turned;
+    const oval = (a, b, yy, from = 0, to = Math.PI * 2) => { g.beginPath(); g.ellipse(cx, yy, a, b, 0, from, to); };
+
+    // Back of the bucket and the glaze in it.
+    g.fillStyle = ink; oval(rx + 7, ry + 5, y - 7); g.fill();
+    g.fillStyle = liquid; oval(rx, ry, y); g.fill();
+    const ring = (from, a, long = 1300) => {
+      const p = part(from, from + long, t);
+      if (p <= 0 || p >= 1) return;
+      g.strokeStyle = `rgba(255,255,255,${.5 * (1 - p)})`; g.lineWidth = 2;
+      const s = a + (.96 - a) * p; oval(rx * s, ry * s, y); g.stroke();
+    };
+    ring(DIP.down + 350, .5); ring(DIP.under - 250, .6); ring(DIP.up + 250, .6); ring(DIP.up + 800, .3);
+
+    // The part of the tile under the glaze is hidden by it.
+    g.save();
+    if (turned < .02) { g.beginPath(); g.rect(0, -H, W, H + y); g.ellipse(cx, y, rx * .8, ry * .3, 0, 0, Math.PI); g.clip(); }
+    g.translate(cx, ty); g.rotate(Math.PI * (1 - turned));
+    g.drawImage(tile, -size * .4, -size / 2, size * .8, size);
+    g.restore();
+
+    // Drips run off as it is lifted.
+    const tip = ty + (.5 - y0) * size;
+    for (const [from, dx, w] of [[DIP.up + 750, -.1, 6], [DIP.up + 1050, .13, 5], [DIP.out + 60, .02, 6]]) {
+      const grow = part(from - 260, from, t), fall = part(from, from + 300, t), px = cx + dx * small;
+      if (grow <= 0 || fall >= 1 || turned > .02) continue;
+      const yy = Math.min(tip - 3 + grow * 7 + fall * fall * H * .3, y);
+      if (yy >= y || tip > y) continue;
+      g.fillStyle = liquid;
+      g.beginPath(); g.moveTo(px, yy - w * 2.4); g.quadraticCurveTo(px + w, yy - w * .4, px + w * .8, yy); g.arc(px, yy, w * .8, 0, Math.PI); g.quadraticCurveTo(px - w, yy - w * .4, px, yy - w * 2.4); g.fill();
+      ring(from + 220, .08, 800);
+    }
+
+    // Front of the bucket.
+    if (away < H * .5) {
+      g.fillStyle = ink;
+      g.beginPath(); g.moveTo(cx - rx - 7, y - 7); g.ellipse(cx, y, rx, ry, 0, Math.PI, 0, true); g.lineTo(cx + rx + 7, y - 7);
+      g.lineTo(cx + rx * .93, y + H * .5); g.lineTo(cx - rx * .93, y + H * .5); g.closePath(); g.fill();
+    }
+  };
+}
+new ResizeObserver(() => { if (dipScene?.done && state.view === "dip") dipScene(DIP.end); }).observe(dipCanvas);
+$("dip-glaze").addEventListener("click", () => openPicker({
+  title: "Glaze", list: order().map(g => glazes.get(g)).filter(t => t.tile && hasPhoto(t)), chosen: glazes.get(state.dip.glaze), line: () => "",
+  choose: t => { state.dip.glaze = key(t.bottom); startDip(); },
+}));
+$("dip-clay").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.dip.clay = b.value; startDip(); } });
+$("redip").addEventListener("click", startDip);
+$("dip-note").addEventListener("click", e => { if (e.target.closest("[data-act=dip]")) startDip(); });
 
 /* Fields */
 $("colours").innerHTML = FAMILIES.map(f => `<button type="button" value="${f}"><i style="background:${PAINT[f]}"></i>${f}</button>`).join("");
@@ -449,7 +831,7 @@ addEventListener("pointerdown", () => document.documentElement.classList.remove(
 $("colours").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.colour = state.colour === b.value ? "" : b.value; refresh(); } });
 $("count").addEventListener("click", e => {
   if (e.target.id !== "clear") return;
-  Object.assign(state, { q: "", colour: "", clay: "", runs: "", layers: "" });
+  Object.assign(state, { q: "", colour: "", clay: "", runs: "", layers: "", fav: false });
   syncFields(); refresh();
 });
 document.addEventListener("click", e => {
@@ -567,12 +949,12 @@ function settle() {
 }
 const isBlank = t => !t.bottom && !hasPhoto(t);
 
-function openForm(t) {
+function openForm(t, start) {
   editing = t || null;
   photo = null;
   touched = false;
   const n = t ? t.tile : tiles.find(isBlank)?.tile ?? Math.max(0, ...tiles.map(x => x.tile)) + 1;
-  for (const f of FORM) field(f).value = (t || { tile: n })[f] ?? "";
+  for (const f of FORM) field(f).value = (t || { tile: n, ...start })[f] ?? "";
   if (t?.runs && !field("runs").value) field("runs").add(new Option(t.runs, t.runs, true, true));
   field("colour").value = listed = (t && coloursOf(t)[0]) || "";
   colourChosen = Boolean(listed);
@@ -729,6 +1111,11 @@ $("editor").addEventListener("cancel", e => { if (e.target === $("editor")) { e.
 rebuild();
 const where = Store.everywhere ? "Tiles you add or edit are saved with this page and appear on all your devices." : "Tiles you add or edit are saved on this device only.";
 $("saved").textContent = where;
+Store.watchFavourites(list => {
+  favourites.clear();
+  for (const t of list) if (Number.isInteger(t)) favourites.add(t);
+  state.fav ? refresh() : drawHearts();
+}).catch(() => {});
 let last = "[]";
 Store.watch((list, sure) => {
   if (sure) $("saved").textContent = where;

@@ -23,6 +23,8 @@
   <nav aria-label="Views">
     <a href="#tiles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Tiles</a>
     <a href="#glazes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/></svg>Compare</a>
+    <a href="#layering"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500h11V20H4zM9 9.500V4h11v11h-5"/></svg>Layering</a>
+    <a href="#dip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16l-1.500 9h-13zM9 11V4h6v7"/></svg>Dip</a>
   </nav>
   <button id="add" class="main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add tile</button>
   <div id="wall"></div>
@@ -33,6 +35,7 @@
 <form class="tools" role="search">
   <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20"/></svg><input id="q" type="search" placeholder="Search glazes, clay or tile number" aria-label="Search" autocomplete="off" enterkeyhint="search"></label>
   <div class="pills scroll">
+    <button id="fav" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5.500 15.500 3 12.200 3 8.900 3 6.200 5 4.300 7.400 4.300c1.900 0 3.600 1 4.600 2.900 1-1.900 2.700-2.900 4.600-2.900C19 4.300 21 6.200 21 8.900c0 3.300-2.500 6.600-9 11.100z"/></svg><span>Favourites</span></button>
     <button id="colour" type="button" aria-haspopup="dialog"></button>
     <button id="clay" type="button" aria-haspopup="dialog"></button>
     <button id="runs" type="button" aria-haspopup="dialog"></button>
@@ -48,6 +51,31 @@
     <button id="sidebyside" class="main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6.500v14H4zM13.500 5H20v14h-6.500z"/></svg>Compare two tiles, left and right</button>
     <div id="view-glazes" class="groups" hidden></div>
   </section>
+  <section id="view-layering" aria-label="Layering" hidden>
+    <div id="mixer" class="bench">
+      <div id="result" class="stage"></div>
+      <div class="mix">
+        <button id="mix-over" class="layer" type="button"></button>
+        <button id="mix-under" class="layer" type="button"></button>
+        <div id="mix-clay" class="clays" role="group" aria-label="Clay"></div>
+        <div id="verdict" class="verdict"></div>
+      </div>
+    </div>
+    <div id="layered"></div>
+    <h2>Layering chart</h2>
+    <p>Find the glaze underneath on the left and the glaze on top along the top. Photos on the diagonal are each glaze on its own, and outlined photos are layers you have tested. Tap any square to see that pair above.</p>
+    <div id="chart" tabindex="0" role="region" aria-label="Layering chart"></div>
+  </section>
+  <section id="view-dip" aria-label="Dip" hidden>
+    <div id="dipper" class="bench">
+      <div id="dipstage" class="stage"><canvas id="dipcanvas" role="img"></canvas><span class="stamp" id="dipstamp"></span><button id="redip" type="button">Dip again</button></div>
+      <div class="mix">
+        <button id="dip-glaze" class="layer" type="button"></button>
+        <div id="dip-clay" class="clays" role="group" aria-label="Clay"></div>
+        <div id="dip-note" class="verdict"></div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer>
@@ -59,7 +87,8 @@
 <dialog id="sheet" tabindex="-1" autofocus>
   <div class="sheetbar">
     <button id="close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
-    <span><button id="versus" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6.500v14H4zM13.500 5H20v14h-6.500z"/></svg>Compare</button>
+    <span><button id="heart" class="heart" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5.500 15.500 3 12.200 3 8.900 3 6.200 5 4.300 7.400 4.300c1.900 0 3.600 1 4.600 2.900 1-1.900 2.700-2.900 4.600-2.900C19 4.300 21 6.200 21 8.900c0 3.300-2.500 6.600-9 11.100z"/></svg></button>
+    <button id="versus" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6.500v14H4zM13.500 5H20v14h-6.500z"/></svg>Compare</button>
     <button id="edit" type="button">Edit</button></span>
   </div>
   <div id="detail"></div>
@@ -94,6 +123,8 @@
   </div>
   <div id="picks"></div>
 </dialog>
+
+<div id="toast" role="status" popover="manual"></div>
 
 <dialog id="menu" aria-labelledby="menutitle" tabindex="-1" autofocus>
   <h2 id="menutitle"></h2>
@@ -137,6 +168,7 @@
 
 <script src="data.js"></script>
 <script src="colours.js"></script>
+<script src="previews.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>
 </body>

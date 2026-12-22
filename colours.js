@@ -11,3 +11,8 @@ window.COLOURS = {
   White:  { tiles: [10, 12, 22, 29, 35, 47, 57, 59, 78, 80, 90, 103] },
   Black:  { tiles: [5, 13, 17, 31, 33, 44, 55, 60, 67, 68, 73, 75, 76, 79, 81, 84, 88, 89] },
 };
+
+/* Layered tiles whose spreadsheet names describe the layers in words: [bottom glaze, glazes on top]. */
+window.LAYERED = {
+  "cobalt,seaweed top1/3": ["C-20 Cobalt Celadon", ["Seaweed", "Oatmeal"]],
+};

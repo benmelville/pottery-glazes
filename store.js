@@ -40,6 +40,16 @@ window.Store = (() => {
         }
         if (photo && old && assets) await drop(assets, [old.fullId, old.thumbId]);
       },
+      async watchFavourites(next) {
+        const [db] = await ready;
+        db?.collection("favourites").onSnapshot(snap => next(snap.docs.map(d => d.data().tile)), () => {});
+      },
+      async favourite(tile, on) {
+        const [db] = await ready;
+        if (!db) throw problem("Your favourites can't be saved from here.");
+        const doc = db.doc(`favourites/f${tile}`);
+        await (on ? doc.set({ tile }) : doc.delete());
+      },
       async remove(rec) {
         const [db, assets] = await ready;
         if (!db) throw problem("Your saved tiles can't be reached. Try again in a moment.");
@@ -82,6 +92,12 @@ window.Store = (() => {
         }
         navigator.storage?.persist?.().catch(() => {});
         await emit();
+      },
+      async watchFavourites(next) { next(JSON.parse(localStorage.getItem("glaze-favourites") || "[]")); },
+      async favourite(tile, on) {
+        const now = new Set(JSON.parse(localStorage.getItem("glaze-favourites") || "[]"));
+        on ? now.add(tile) : now.delete(tile);
+        localStorage.setItem("glaze-favourites", JSON.stringify([...now]));
       },
       async remove(rec) { await run("readwrite", s => s.delete(rec.tile)); await emit(); },
     };

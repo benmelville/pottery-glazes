@@ -1,8 +1,8 @@
 /* Works offline: the app and all small photos are saved on first visit,
-   and each large photo is saved once it has been opened. */
-const SHELL = "glaze-shell-v5";
+   and large photos, previews and bare tiles are saved once they have been opened. */
+const SHELL = "glaze-shell-v6";
 const PHOTOS = "glaze-photos-v1";
-const FILES = ["./", "styles.css", "app.js", "store.js", "data.js", "colours.js", "manifest.webmanifest", "fonts/instrument-sans.woff2", "icons/icon-192.png"];
+const FILES = ["./", "styles.css", "app.js", "store.js", "data.js", "colours.js", "previews.js", "manifest.webmanifest", "fonts/instrument-sans.woff2", "icons/icon-192.png"];
 
 self.window = self;
 importScripts("data.js");
