@@ -9,12 +9,23 @@ const nameOf = t => t.bottom || "No glaze recorded";
 const thumb = t => t.thumbUrl || `photos/thumb/${t.photo}.webp`;
 const full = t => t.fullUrl || `photos/full/${t.photo}.webp`;
 const hasPhoto = t => Boolean(t.thumbUrl || t.photo);
+/* Every piece sits on a soft field of its own glaze colour: hue and strength come from the photo. */
+function fieldOf(hex) {
+  if (!hex) return "--c:0;--h:80";
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  const l = Math.cbrt(.4122 * r + .5363 * g + .0515 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b);
+  const L = .2105 * l + .7936 * m - .0041 * s, A = 1.978 * l - 2.4286 * m + .4506 * s, B = .0259 * l + .7828 * m - .8087 * s;
+  const C = Math.hypot(A, B), strong = Math.min(1, C / (L * .24 + .01)) * Math.min(1, L / .2);
+  return `--c:${strong.toFixed(3)};--h:${((Math.atan2(B, A) * 180 / Math.PI + 360) % 360).toFixed(0)}`;
+}
+const isCut = t => !t.thumbUrl || Boolean(t.cut);
 const VIEWS = ["tiles", "glazes", "table"];
 const LEVELS = ["Low", "Medium", "High"];
 
 const CLAY_COLOURS = { "Little Loafers (White)": "#e9dfc6", "Hazelnut Brown #211": "#bb9465", "Umbria Brown #266": "#75695d", "Scot's Red Clay": "#a84c31" };
 const FAMILIES = Object.keys(window.COLOURS);
 
+const EASE = "cubic-bezier(.32, .72, 0, 1)";
 const state = { view: "tiles", q: "", colour: "", clay: "", runs: "", layers: "", sort: "tile" };
 let shown = [];
 let openedHere = false;
@@ -39,16 +50,29 @@ const COLUMNS = [
 ];
 
 const plate = t => hasPhoto(t)
-  ? `<span class="plate"><img src="${esc(thumb(t))}" alt="Tile ${esc(t.tile)}, ${esc(nameOf(t))} on ${esc(t.clay)}" loading="lazy" decoding="async" width="560" height="747"></span>`
+  ? `<span class="plate${isCut(t) ? "" : " whole"}" style="${fieldOf(t.color)}"><img src="${esc(thumb(t))}" alt="Tile ${esc(t.tile)}, ${esc(nameOf(t))} on ${esc(t.clay)}" loading="lazy" decoding="async" width="560" height="700"></span>`
   : `<span class="plate empty">No photo yet</span>`;
 
 const clayLine = t => `<span class="clay">${CLAY_COLOURS[t.clay] ? `<i style="background:${CLAY_COLOURS[t.clay]}"></i>` : ""}${esc(t.clay || "No clay recorded")}</span>`;
+
+/* The header shows a few pieces, and follows the colour that is chosen. */
+const PAINT = { Red: "#b23a26", Pink: "#d78f88", Purple: "#5b3346", Brown: "#7b4a26", Tan: "#c2a878", Green: "#3f7a5d", Blue: "#2f56a6", White: "#eceae4", Black: "#1b1b1d" };
+let walled = null;
+function drawWall() {
+  if (walled === state.colour) return;
+  const first = walled === null;
+  walled = state.colour;
+  const pick = walled ? tiles.filter(t => hasPhoto(t) && isCut(t) && coloursOf(t).includes(walled)) : [40, 3, 102, 34, 45, 28, 109].map(n => byTile.get(n)).filter(t => t && hasPhoto(t) && isCut(t));
+  document.querySelector(".top").style.cssText = walled ? fieldOf(PAINT[walled]) : "";
+  $("wall").innerHTML = pick.slice(0, 7).map(t => `<a href="#tile-${esc(t.tile)}"><img src="${esc(thumb(t))}" alt="${esc(nameOf(t))}, tile ${esc(t.tile)}" width="560" height="700"></a>`).join("");
+  if (!calm.matches) [...$("wall").children].forEach((a, i) => a.firstChild.animate([{ transform: "translateY(22%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 620, delay: (first ? 80 : 0) + i * 45, easing: EASE, fill: "backwards" }));
+}
 
 const card = t => `<a class="card" href="#tile-${esc(t.tile)}">${plate(t)}
   <span class="text"><b>${esc(nameOf(t))}</b>
   ${t.top ? `<span>Top: ${esc(t.top)}</span>` : ""}
   ${clayLine(t)}
-  <span class="foot"><span>Tile ${esc(t.tile)}</span>${t.runs ? `<span>${esc(t.runs)} movement</span>` : ""}</span></span></a>`;
+  <span class="foot">Tile ${esc(t.tile)}${t.runs ? `, ${key(t.runs)} movement` : ""}</span></span></a>`;
 
 function filtered() {
   const words = key(state.q).split(/\s+/).filter(Boolean);
@@ -79,6 +103,7 @@ const setItem = t => keep("set", t, `<a href="#tile-${esc(t.tile)}">${plate(t)}<
 function drawGroup(g) {
   const el = document.createElement("article");
   el.className = "glaze";
+  el.style.cssText = fieldOf(g[0].color);
   el.innerHTML = `<h2>${esc(nameOf(g[0]))}${g[0].top ? `<small>Top glaze: ${esc(g[0].top)}</small>` : ""}</h2><div class="set"></div>`;
   el.lastElementChild.append(...g.map(setItem));
   return el;
@@ -110,6 +135,8 @@ function showView(view) {
 }
 
 function render() {
+  document.body.dataset.view = state.view;
+  drawWall();
   const list = filtered();
   const sets = state.view === "glazes" ? groups(list) : null;
   shown = sets ? sets.flat() : list;
@@ -139,7 +166,7 @@ function tileHTML(t) {
   const level = LEVELS.indexOf(t.runs) + 1;
   const meter = level ? `<span class="meter" aria-hidden="true">${LEVELS.map((_, i) => `<i class="${i < level ? "on" : ""}"></i>`).join("")}</span>` : "";
   return `<div class="spread">` + (hasPhoto(t)
-    ? `<div class="photo"><button type="button" aria-label="Zoom photo"><img class="low" src="${esc(thumb(t))}" alt="Tile ${esc(t.tile)}, ${esc(nameOf(t))} on ${esc(t.clay)}"><img class="high" src="${esc(full(t))}" alt="" decoding="async"></button></div>`
+    ? `<div class="photo${isCut(t) ? "" : " whole"}"><button type="button" aria-label="Zoom photo"><img class="low" src="${esc(thumb(t))}" alt="Tile ${esc(t.tile)}, ${esc(nameOf(t))} on ${esc(t.clay)}"><img class="high" src="${esc(full(t))}" alt="" decoding="async"></button></div>`
     : `<div class="photo empty">No photo yet</div>`)
     + `<div class="info"><h2>${esc(nameOf(t))}</h2><p>${clayLine(t)}</p>
     <dl>${COLUMNS.map(([label, get]) => {
@@ -155,6 +182,7 @@ function fillNear(i) {
   [...deck.children].forEach((el, n) => {
     const near = Math.abs(n - i) <= 2;
     if (near && !el.firstChild) {
+      el.style.cssText = fieldOf(pages[n].color);
       el.innerHTML = tileHTML(pages[n]);
       const high = el.querySelector(".high");
       if (high) high.decode().then(() => high.classList.add("ready"), () => high.remove());
@@ -210,7 +238,6 @@ function step(by) {
 
 /* Screens slide in and out: tile pages from the right, the form from below. */
 const MOVES = { sheet: "translateX(100%)", editor: "translateY(100%)" };
-const EASE = "cubic-bezier(.32, .72, 0, 1)";
 function slideIn(el) {
   el.getAnimations().forEach(a => a.cancel());
   if (!el.open) el.showModal();
@@ -253,7 +280,7 @@ function route() {
 }
 
 /* Fields */
-$("colours").innerHTML = FAMILIES.map(f => `<button type="button" value="${f}"><i style="background-image:url('${esc(thumb(BASE.get(window.COLOURS[f].swatch)))}')"></i>${f}</button>`).join("");
+$("colours").innerHTML = FAMILIES.map(f => `<button type="button" value="${f}"><i style="background:${PAINT[f]}"></i>${f}</button>`).join("");
 $("f-colour").innerHTML = `<option value="">Not set</option>${FAMILIES.map(f => `<option>${f}</option>`).join("")}`;
 $("runs").innerHTML = `<option value="">All movement</option>${LEVELS.map(l => `<option value="${l}">${l} movement</option>`).join("")}<option value="none">Movement not recorded</option>`;
 
@@ -333,6 +360,7 @@ function rebuild() {
   const was = nowTile(), before = JSON.stringify(was || null);
   byTile = new Map(BASE);
   for (const t of saved) byTile.set(t.tile, t);
+  walled = walled === null ? null : undefined;
   tiles = [...byTile.values()].sort((a, b) => a.tile - b.tile);
   const ranked = tiles.filter(t => hasPhoto(t) && t.color).map(t => [t, colourKey(t.color)])
     .sort(([, a], [, b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(p => p[0]);
@@ -364,9 +392,10 @@ let editing = null, photo = null, previewUrl = null, touched = false, busy = fal
 const field = f => $(`f-${f}`);
 
 function note(text) { $("formnote").textContent = text; $("formnote").hidden = !text; if (text) $("editor").scrollTop = 0; }
-function preview(src) {
+function preview(src, whole) {
   const box = $("preview");
   box.classList.toggle("empty", !src);
+  box.classList.toggle("whole", Boolean(whole));
   if (!src) return void (box.textContent = "Add a photo");
   const img = new Image();
   img.src = src;
@@ -391,7 +420,8 @@ function openForm(t) {
   field("tile").readOnly = Boolean(t);
   $("formtitle").textContent = t ? `Edit tile ${t.tile}` : "Add tile";
   $("remove").hidden = !t || !saved.some(s => s.tile === t.tile);
-  preview(t && hasPhoto(t) ? thumb(t) : null);
+  preview(t && hasPhoto(t) ? thumb(t) : null, t && !isCut(t));
+  $("preview").style.cssText = fieldOf(t?.color);
   note("");
   settle();
   slideIn($("editor"));
@@ -423,15 +453,13 @@ function tidyCutout(im) {
   out.height = Math.round(high);
   out.width = Math.round(high * .8);
   const o = out.getContext("2d");
-  o.fillStyle = "#f1f2f4";
-  o.fillRect(0, 0, out.width, out.height);
   o.drawImage(im, x0 / s, y0 / s, pw, ph, (out.width - pw * fit) / 2, (out.height - ph * fit) / 2, pw * fit, ph * fit);
-  return { source: out, w: out.width, h: out.height };
+  return { source: out, w: out.width, h: out.height, cut: true };
 }
 
-/* Shrinks a photo to a large and a small JPEG and reads the glaze colour, as the spreadsheet import does. */
-async function readPhoto(file) {
-  const url = URL.createObjectURL(file);
+/* Shrinks a photo to a large and a small picture (PNG for cutouts, which are see-through) and reads the glaze colour, as the spreadsheet import does. */
+async function readPhoto(taken) {
+  const url = URL.createObjectURL(taken);
   try {
     const im = tidyCutout(await picture(url));
     const scaled = s => {
@@ -439,19 +467,17 @@ async function readPhoto(file) {
       c.width = Math.round(im.w * s);
       c.height = Math.round(im.h * s);
       const g = c.getContext("2d");
-      g.fillStyle = "#f1f2f4";
-      g.fillRect(0, 0, c.width, c.height);
       g.drawImage(im.source, 0, 0, c.width, c.height);
       return c;
     };
-    const jpeg = (c, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("no image")), "image/jpeg", q));
+    const file = (c, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("no image")), im.cut ? "image/png" : "image/jpeg", q));
     const { w, h } = im;
     const small = scaled(Math.min(1, Math.max(560 / w, 747 / h)));
-    const fullSize = await jpeg(scaled(Math.min(1, 2048 / Math.max(w, h))), .86);
+    const fullSize = await file(scaled(Math.min(1, (im.cut ? 1500 : 2048) / Math.max(w, h))), .86);
     const px = small.getContext("2d").getImageData(small.width * .32, small.height * .24, small.width * .36, small.height * .14).data;
-    const middle = c => { const v = []; for (let i = c; i < px.length; i += 4) v.push(px[i]); return v.sort((a, b) => a - b)[v.length >> 1]; };
+    const middle = c => { const v = []; for (let i = c; i < px.length; i += 4) if (px[i - c + 3] > 200) v.push(px[i]); return v.sort((a, b) => a - b)[v.length >> 1] ?? 128; };
     const color = "#" + [0, 1, 2].map(c => middle(c).toString(16).padStart(2, "0")).join("");
-    return { full: fullSize, thumb: await jpeg(small, .82), color };
+    return { full: fullSize, thumb: await file(small, .82), color, cut: Boolean(im.cut) };
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -469,7 +495,8 @@ async function takePhoto(e) {
     if (job !== reading) return;
     photo = result;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
-    preview(previewUrl = URL.createObjectURL(photo.thumb));
+    preview(previewUrl = URL.createObjectURL(photo.thumb), !photo.cut);
+    $("preview").style.cssText = fieldOf(photo.color);
     if (!colourChosen) field("colour").value = guessColour(photo.color);
   } catch { if (job === reading) note("That photo couldn't be opened. Try taking it again or choosing another."); }
   finally { if (job === reading) $("save").disabled = false; }
@@ -509,6 +536,7 @@ async function submitForm(e) {
   if (!editing && old && !isBlank(old)) return wrong("tile", `Tile ${rec.tile} already exists. Use another number, or open that tile to edit it.`);
   if (!rec.bottom && !photo && !(old && hasPhoto(old))) return wrong("bottom", "Add a photo or a bottom glaze first.");
   rec.photo = photo ? null : old?.photo ?? null;
+  rec.cut = photo ? photo.cut : old?.cut ?? null;
   rec.color = photo ? photo.color : old?.color ?? null;
   // Untouched tiles keep every colour they are listed under.
   const colour = field("colour").value || null;

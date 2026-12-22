@@ -31,4 +31,4 @@ This rewrites `data.js` and `photos/`. The second file is the model that removes
 
 Serve the folder from any static host. With GitHub Pages: Settings, Pages, Deploy from a branch, `main`, `/ (root)`. A Pages site is public, and Pages on a private repository needs a paid GitHub plan.
 
-Font: Hanken Grotesk, under the SIL Open Font License.
+Font: Instrument Sans, under the SIL Open Font License.

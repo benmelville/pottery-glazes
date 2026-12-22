@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>Glaze library</title>
-<meta name="claude:search" content="A photo library of pottery glaze test tiles. Browse, search and filter by clay body and movement, pick by glaze colour, compare one glaze across clays, open any tile for its full record, and add or edit tiles with a new photo. Clean white catalogue with photo cards, colour swatches and filter buttons. Also: glaze catalogue, ceramic test tile viewer, swatch book.">
+<meta name="claude:search" content="A photo library of pottery glaze test tiles. Browse, search and filter by clay body and movement, pick by glaze colour, compare one glaze across clays, open any tile for its full record, and add or edit tiles with a new photo. Each cut-out piece sits on a soft field of its own glaze colour. Also: glaze catalogue, ceramic test tile viewer, swatch book.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Pottery glaze test tiles, with photos, clay bodies, coats and movement.">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121315" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#a9c4cc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#24383f" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Glazes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -26,7 +26,10 @@
     <a href="#table"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg>List</a>
   </nav>
   <button id="add" class="main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add tile</button>
+  <div id="wall"></div>
 </header>
+
+<div id="colours" class="scroll" role="group" aria-label="Glaze colour"></div>
 
 <form class="tools" role="search">
   <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20"/></svg><input id="q" type="search" placeholder="Search glazes, clay or tile number" aria-label="Search" autocomplete="off" enterkeyhint="search"></label>
@@ -39,7 +42,6 @@
 </form>
 
 <main>
-  <div id="colours" class="scroll" role="group" aria-label="Glaze colour"></div>
   <p id="count" role="status"></p>
   <section id="list" aria-label="Glaze tiles">
     <div id="view-tiles" class="grid"></div>
@@ -59,13 +61,13 @@
 <dialog id="sheet" tabindex="-1" autofocus>
   <div class="sheetbar">
     <button id="close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
-    <span id="place"></span>
     <button id="edit" type="button">Edit</button>
   </div>
   <div id="detail"></div>
   <div class="pager">
-    <button id="prev" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Previous</button>
-    <button id="next" type="button">Next<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button id="prev" type="button" aria-label="Previous tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span id="place"></span>
+    <button id="next" type="button" aria-label="Next tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
 </dialog>
 

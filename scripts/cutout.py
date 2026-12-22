@@ -1,4 +1,4 @@
-"""Cut a clay piece out of its photo and centre it on one plain background.
+"""Cut a clay piece out of its photo and centre it on a see-through one.
 
 Needs `pip install onnxruntime numpy scipy pillow` and the ISNet model:
 https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx
@@ -7,7 +7,6 @@ import numpy as np
 from PIL import Image, ImageFilter, ImageOps
 from scipy import ndimage
 
-BACKDROP = (241, 242, 244)
 SIZE = 1024
 
 
@@ -113,14 +112,18 @@ def place(photo, mask):
     height = int(max(h / .84, w / .80 * 1.25))
     width = int(height * .8)
     at = ((width - w) // 2 - x0, (height - h) // 2 - y0)
-    out = Image.new("RGB", (width, height), BACKDROP)
-    # A soft shadow keeps pale glazes from fading into the backdrop.
+    # A soft shadow, see-through like the rest, so the piece sits on any colour.
     small = Image.new("L", (width // 8, height // 8))
     small.paste(mask.resize((mask.width // 8, mask.height // 8)), (at[0] // 8, (at[1] + int(height * .012)) // 8))
     shade = small.filter(ImageFilter.GaussianBlur(height / 8 * .012)).resize((width, height), Image.BICUBIC)
-    out.paste((150, 153, 160), mask=shade.point(lambda v: int(v * .55)))
-    out.paste(photo, at, mask)
-    return out
+    out = Image.new("RGBA", (width, height), (20, 18, 16, 0))
+    out.putalpha(shade.point(lambda v: int(v * .34)))
+    piece = Image.new("RGBA", (width, height))
+    piece.paste(photo, at)
+    clear = Image.new("L", (width, height))
+    clear.paste(mask, at)
+    piece.putalpha(clear)
+    return Image.alpha_composite(out, piece)
 
 
 def cut_out(session, photo, outline=None):

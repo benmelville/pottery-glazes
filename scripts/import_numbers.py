@@ -90,7 +90,7 @@ def save_photo(job):
     tag = hashlib.sha256(raw).hexdigest()[:6]
     if session:
         im = cutout.cut_out(session, im, ROOT / f"scripts/outlines/{tile}-{tag}.png")
-        tag += "c"
+        tag += "d"
     im.save(ROOT / f"photos/full/{tile}-{tag}.webp", quality=86, method=5)
     im.thumbnail((560, 760))
     im.save(ROOT / f"photos/thumb/{tile}-{tag}.webp", quality=78, method=5)

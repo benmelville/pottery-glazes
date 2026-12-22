@@ -2,7 +2,7 @@
    Inside Claude: the page's shared store, so they appear on every device.
    Anywhere else: this browser's own storage, on this device only. */
 window.Store = (() => {
-  const FIELDS = ["tile", "clay", "bottom", "bottomCoats", "top", "topCoats", "cone", "runs", "notes", "color", "colour", "photo"];
+  const FIELDS = ["tile", "clay", "bottom", "bottomCoats", "top", "topCoats", "cone", "runs", "notes", "color", "colour", "photo", "cut"];
   const plain = rec => Object.fromEntries(FIELDS.map(f => [f, rec[f] ?? null]));
   const problem = text => Object.assign(new Error(text), { friendly: true });
 
@@ -67,9 +67,9 @@ window.Store = (() => {
         tx.onerror = tx.onabort = () => no(tx.error);
       });
     };
-    const link = b => { if (!b) return null; if (!urls.has(b.key)) urls.set(b.key, URL.createObjectURL(new Blob([b.data], { type: "image/jpeg" }))); return urls.get(b.key); };
+    const link = b => { if (!b) return null; if (!urls.has(b.key)) urls.set(b.key, URL.createObjectURL(new Blob([b.data], { type: b.type || "image/jpeg" }))); return urls.get(b.key); };
     const emit = async () => listener((await run("readonly", s => s.getAll())).map(({ full, thumb, ...d }) => ({ ...d, fullUrl: link(full), thumbUrl: link(thumb) })), true);
-    const pack = async b => ({ key: `${Date.now()}-${Math.random()}`, data: await b.arrayBuffer() });
+    const pack = async b => ({ key: `${Date.now()}-${Math.random()}`, type: b.type, data: await b.arrayBuffer() });
     return {
       everywhere: false,
       async watch(next, fail) { listener = next; try { await emit(); } catch { fail(); } },
