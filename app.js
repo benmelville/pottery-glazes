@@ -611,9 +611,9 @@ const look = (g, clay) => {
   const t = single(g, clay);
   return t && isCut(t) ? { src: full(t), small: thumb(t), edge: edgeOf(t) } : madeFor(g, clay);
 };
-const clayButtons = clay => PRE.clays.map(c => `<button type="button" value="${esc(c)}" aria-pressed="${c === clay}">${clayDot(c)}<span>${esc(c.replace(/ [(#].*/, ""))}</span></button>`).join("");
-const drawClays = (box, clay) => {
-  if (!box.children.length) box.innerHTML = clayButtons(clay);
+const clayButtons = (clay, brief) => PRE.clays.map(c => `<button type="button" value="${esc(c)}" aria-pressed="${c === clay}" aria-label="${esc(c)}">${clayDot(c)}<span>${esc(c.replace(brief ? / ([(#]|Brown|Clay).*/ : / [(#].*/, ""))}</span></button>`).join("");
+const drawClays = (box, clay, brief) => {
+  if (!box.children.length) box.innerHTML = clayButtons(clay, brief);
   else for (const b of box.children) b.setAttribute("aria-pressed", b.value === clay);
 };
 let mixing = 0;
@@ -758,6 +758,17 @@ function drawDip() {
   startDip();
 }
 
+// Every glaze in one row to swipe through, with the chosen one kept in the middle.
+const dippable = () => order().map(g => glazes.get(g)).filter(t => t.tile && hasPhoto(t));
+let strip = "";
+function drawStrip(glaze) {
+  const box = $("dip-strip"), html = dippable().map(t => `<button type="button" value="${esc(key(t.bottom))}">${plate(t)}<span>${esc(t.bottom)}</span></button>`).join(""), first = html !== strip;
+  if (first) box.innerHTML = strip = html;
+  for (const b of box.children) b.setAttribute("aria-pressed", b.value === glaze);
+  const b = box.querySelector("[aria-pressed=true]");
+  if (b) box.scrollTo({ left: b.offsetLeft - box.offsetLeft - (box.clientWidth - b.offsetWidth) / 2, behavior: first || calm.matches ? "instant" : "smooth" });
+}
+
 /* What the dipped tile looks like: a real tile, a preview for this clay, or the glaze painted on a tile of this clay. */
 async function dipLook(g, clay, tiny = false) {
   const get = tiny ? smallPicture : picture, best = tiny ? thumb : full;
@@ -780,8 +791,9 @@ async function dipLook(g, clay, tiny = false) {
 
 async function startDip() {
   const { glaze, clay } = state.dip, turn = ++dipping, t = glazes.get(glaze);
-  $("dip-glaze").innerHTML = `${plate(t)}<span><small>Glaze</small><b>${esc(t.bottom)}</b></span>${chevron}`;
-  drawClays($("dip-clay"), clay);
+  drawStrip(glaze);
+  $("dipper").style.cssText = fieldOf(t.color);
+  drawClays($("dip-clay"), clay, true);
   $("dipstamp").textContent = "";
   $("dipstamp").classList.remove("real");
   let look;
@@ -792,7 +804,8 @@ async function startDip() {
   if (turn !== dipping) return;
   dipCanvas.setAttribute("aria-label", `${t.bottom} on ${clay}`);
   const { real, own } = look, open = real || own;
-  $("dipstamp").textContent = real ? "" : "AI-made preview";
+  $("dipstamp").textContent = real ? "Your real tile" : "AI-made preview";
+  $("dipstamp").classList.toggle("real", Boolean(real));
   say($("dip-note"), `<p>${real ? `It comes out as your real tile, number ${esc(real.tile)}.` : `The finished tile is an estimate made by AI from your own photos${look.rough ? ". This glaze hasn't been measured on this clay, so its colour may shift" : `, with the colour adjusted for ${esc(clay)}`}. Real glazes react in the kiln and can look very different.`}</p>
     ${open ? `<a class="other" href="#tile-${esc(open.tile)}">Open tile ${esc(open.tile)}</a>` : ""}`);
   if (!real && own) $("dip-note").firstChild.textContent = "The finished tile is made by AI, by painting the glaze from your photo onto a bare tile. Open the tile to see your real one.";
@@ -800,40 +813,42 @@ async function startDip() {
   if (dipScene && !calm.matches) {
     const last = Object.assign(document.createElement("canvas"), { width: dipCanvas.width, height: dipCanvas.height, className: "last" });
     last.getContext("2d").drawImage(dipCanvas, 0, 0);
-    last.style.background = getComputedStyle($("dipstage")).backgroundColor;
     $("dipstage").querySelector(".last")?.remove();
     $("dipstage").append(last);
-    const swap = { duration: 340, easing: "cubic-bezier(.7, 0, .1, 1)", fill: "forwards" };
+    const swap = { duration: 480, easing: "cubic-bezier(.6, 0, .15, 1)", fill: "forwards" };
     last.animate([{ transform: "none" }, { transform: "translateY(-101%)" }], swap).finished.then(() => last.remove(), () => last.remove());
     dipCanvas.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { ...swap, fill: "none" });
-    wait = 260;
+    wait = 300;
   }
-  dipScene = scene(look, await set);
+  const pics = await set;
   if (turn !== dipping) return;
+  dipScene?.free();
+  dipScene = scene(look, pics);
   $("dipper").style.cssText = fieldOf((real || own || t).color);
+  dipScene(calm.matches ? DIP.end : 0);
   const began = performance.now() + wait, length = calm.matches ? 0 : DIP.end;
   const tick = now => {
     if (turn !== dipping || state.view !== "dip") return;
     const at = Math.max(0, Math.min(now - began, length));
     dipScene(calm.matches ? DIP.end : at);
     if (at < length) return void requestAnimationFrame(tick);
-    if (real) { $("dipstamp").textContent = "Your real tile"; $("dipstamp").classList.add("real"); }
     dipScene.done = true;
   };
   requestAnimationFrame(tick);
 }
 
 // One move, no pauses: drop, hit, launch, land. Times in milliseconds.
-const DIP = { hit: 300, deep: 500, go: 600, end: 1500 };
+const DIP = { hit: 440, deep: 800, go: 980, end: 2400 };
 // Where things are in the rendered pictures, as fractions of their size, and the frames of moving glaze.
 const SET = { ratio: 1.2, water: .6443, unit: .0886, box: [.285, .48, .43, .285], cols: 6, first: 850, step: 125, frames: 46, size: 5.2, zoom: 1.45, at: .72 };
 let set = null;
-const loadSet = () => set ||= Promise.all(["plate", "calm", "shine", "body"].map(n => picture(`photos/dip/${n}.webp`)))
-  .then(([plate, calm, shine, body]) => ({ plate, calm, shine, body }))
+const loadSet = () => set ||= Promise.all(["plate", "mask", "calm", "shine", "body"].map(n => picture(`photos/dip/${n}.webp`)))
+  .then(([plate, mask, calm, shine, body]) => ({ plate, mask, calm, shine, body }))
   .catch(err => { set = null; throw err; });
 
 function scene({ after, before, edge }, pics) {
-  const g = dipCanvas.getContext("2d"), fresh = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const g = dipCanvas.getContext("2d"), used = [];
+  const fresh = (w, h) => { const c = Object.assign(document.createElement("canvas"), { width: w, height: h }); used.push(c); return c; };
   const TW = 512, TH = 640, tile = fresh(TW, TH), k = tile.getContext("2d"), film = fresh(TW, TH), f = film.getContext("2d");
   const part = (a, b, t) => Math.min(1, Math.max(0, (t - a) / (b - a))), ease = x => x * x * (3 - 2 * x);
   const [x0, y0, x1, y1] = edge.box, low = Math.min(...edge.y), line = edge.y.reduce((a, b) => a + b) / edge.y.length;
@@ -866,6 +881,8 @@ function scene({ after, before, edge }, pics) {
       r.addColorStop(.93, "#000"); r.addColorStop(1, "transparent");
       e.fillStyle = r; e.fillRect(-1, -1, 2, 2);
       q.globalCompositeOperation = "destination-in"; q.drawImage(m, 0, 0);
+      const [bx, by, bw, bh] = SET.box, mw = pics.mask.naturalWidth, mh = pics.mask.naturalHeight;
+      q.drawImage(pics.mask, bx * mw, by * mh, bw * mw, bh * mh, 0, 0, fw, fh);
       made.set(n, c);
       if (made.size > 4) made.delete(made.keys().next().value);
     }
@@ -894,6 +911,8 @@ function scene({ after, before, edge }, pics) {
   }
   const room = fresh(pics.plate.naturalWidth, pics.plate.naturalHeight), rc = room.getContext("2d");
   rc.drawImage(pics.plate, 0, 0); rc.globalCompositeOperation = "lighter"; rc.drawImage(calm, 0, 0, room.width, room.height);
+  // Only the bucket is kept: it stands on the glaze's own colour, so nothing pale sweeps through.
+  rc.globalCompositeOperation = "destination-in"; rc.drawImage(pics.mask, 0, 0, room.width, room.height);
 
   // The wet coat: the glaze colour laid evenly over the clay, with the ridges still showing through.
   const wetCoat = (thick, t) => {
@@ -914,10 +933,10 @@ function scene({ after, before, edge }, pics) {
     f.globalCompositeOperation = "destination-in"; f.drawImage(coatShape, 0, 0);
   };
 
-  const blur = document.createElement("canvas"), bc = blur.getContext("2d");
+  const blur = fresh(1, 1), bc = blur.getContext("2d");
   const launch = p => 1 - (1 - p) ** 4;
 
-  return t => {
+  const draw = t => {
     const r = dipCanvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2), W = r.width, H = r.height;
     if (!W) return;
     const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
@@ -925,7 +944,7 @@ function scene({ after, before, edge }, pics) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.globalAlpha = 1; g.clearRect(0, 0, W, H);
 
-    // The camera sits close, kicks on the hit, then follows the tile up until the studio is gone.
+    // The camera sits close, kicks on the hit, then follows the tile up until the bucket is gone.
     const kick = t > DIP.hit ? .045 * Math.exp((DIP.hit - t) / 130) : 0;
     const PH = Math.max(H, W / SET.ratio / 1.2) * SET.zoom * (1 + kick), PW = PH * SET.ratio, unit = SET.unit * PH, cx = W / 2;
     const cam = launch(part(DIP.go, DIP.end, t)) * H * 1.35, still = H * SET.at, top = still - SET.water * PH + cam, water = still + cam;
@@ -933,7 +952,7 @@ function scene({ after, before, edge }, pics) {
       const left = cx - PW / 2;
       g.drawImage(room, left, top, PW, PH);
       // The rendered ripples, played at the speed of this move.
-      const reel = t < DIP.hit ? 0 : t < DIP.go ? 950 + (t - DIP.hit) * 6 : 3150 + (t - DIP.go) * 3.2, at = (reel - SET.first) / SET.step;
+      const reel = t < DIP.hit ? 0 : t < DIP.go ? 950 + (t - DIP.hit) * 4 : 3150 + (t - DIP.go) * 2.2, at = (reel - SET.first) / SET.step;
       if (at > 0 && at < SET.frames - 1) {
         const n = Math.floor(at), [bx, by, bw, bh] = SET.box, inn = Math.min(1, at * 2);
         for (const [m, o] of [[n, inn], [n + 1, inn * (at - n)]]) { g.globalAlpha = o; g.drawImage(frame(m), left + bx * PW, top + by * PH, bw * PW, bh * PH); }
@@ -942,7 +961,7 @@ function scene({ after, before, edge }, pics) {
     }
 
     // The tile: clay going in, wet coming out, fired by the time it lands.
-    const coat = part(DIP.deep - 60, DIP.go, t), dry = ease(part(DIP.go + 120, DIP.go + 480, t));
+    const coat = part(DIP.deep - 60, DIP.go, t), dry = ease(part(DIP.go + 200, DIP.go + 800, t));
     k.globalCompositeOperation = "source-over"; k.globalAlpha = 1;
     k.clearRect(0, 0, TW, TH); k.drawImage(before, 0, 0, TW, TH);
     if (coat && dry < 1) { wetCoat(1, t * 2); k.globalAlpha = coat; k.drawImage(film, 0, 0); }
@@ -960,7 +979,7 @@ function scene({ after, before, edge }, pics) {
     const a = pose(t - 12), z = pose(t), far = Math.abs(a.y - z.y) + Math.abs(a.turn - z.turn) * z.size * .4, count = Math.min(9, 1 + Math.floor(far / 5));
     const put = (c, o) => { c.save(); c.translate(cx, o.y); c.rotate(o.turn); c.drawImage(tile, o.lean - o.size * .4, -o.size / 2, o.size * .8, o.size); c.restore(); };
     g.save();
-    if (t < DIP.go + 260) { g.beginPath(); g.rect(0, -H, W, H + water - unit * .02); g.clip(); }
+    if (t < DIP.go + 420) { g.beginPath(); g.rect(0, -H, W, H + water - unit * .02); g.clip(); }
     if (t >= DIP.end) g.drawImage(after, cx + z.lean - z.size * .4, z.y - z.size / 2, z.size * .8, z.size);
     else if (count === 1) put(g, z);
     else {
@@ -971,15 +990,19 @@ function scene({ after, before, edge }, pics) {
     }
     g.restore();
   };
+  // Phones run short of picture memory, so hand it back as soon as this dip is replaced.
+  draw.free = () => { for (const c of used) c.width = c.height = 0; made.clear(); };
+  return draw;
 }
 addEventListener("resize", () => { for (const g of [document.querySelector("nav"), $("pairmode")]) if (g.querySelector(".glide")) glide(g); });
 new ResizeObserver(() => { if (dipScene?.done && state.view === "dip") dipScene(DIP.end); }).observe(dipCanvas);
 $("dip-glaze").addEventListener("click", () => openPicker({
-  title: "Glaze", list: order().map(g => glazes.get(g)).filter(t => t.tile && hasPhoto(t)), chosen: glazes.get(state.dip.glaze), line: () => "",
+  title: "Glaze", list: dippable(), chosen: glazes.get(state.dip.glaze), line: () => "",
   choose: t => { state.dip.glaze = key(t.bottom); startDip(); },
 }));
 $("dip-clay").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.dip.clay = b.value; startDip(); } });
-$("redip").addEventListener("click", startDip);
+$("dip-strip").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.dip.glaze = b.value; startDip(); } });
+$("dipstage").addEventListener("click", startDip);
 $("dip-note").addEventListener("click", e => { if (e.target.closest("[data-act=dip]")) startDip(); });
 
 /* Fields */

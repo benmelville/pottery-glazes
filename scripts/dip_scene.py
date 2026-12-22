@@ -1,8 +1,7 @@
 """Render the dipping scene with Blender. Needs Python 3.13 and `pip install bpy==5.3.1`.
 
     mkdir -p out/full out/fr
-    python scripts/dip_scene.py tongs  out/full .9 40
-    python scripts/dip_scene.py finish out/full .9 48
+    python scripts/dip_scene.py mask   out/full .9 32
     python scripts/dip_scene.py plate  out/full .9 48
     python scripts/dip_scene.py frames out/fr .8 28 $(seq -s, 0 45) .125 .285 .715 .48 .765
     python scripts/dip_pack.py out photos/dip plates frames
@@ -40,7 +39,7 @@ wood,b=mat('table',(.3,.2,.12),.5);noise(wood,b,1.3,.16,(.33,.30,.262),(.45,.415
 o=mesh('table',[(-30,-14,FL),(30,-14,FL),(30,6.5,FL),(-30,6.5,FL),(-30,6.5,FL-3),(30,6.5,FL-3)],[(0,1,2,3),(3,2,5,4)],wood,False)
 wall,b=mat('wall',(.6,.57,.52),.9);noise(wall,b,.55,.5,(.63,.60,.555),(.69,.665,.625),9,.12)
 mesh('wall',[(-40,12,-20),(40,12,-20),(40,12,40),(-40,12,40)],[(0,1,2,3)],wall,False)
-if mode!='finish':
+if True:
   pl,b=mat('bucket',(.78,.76,.71),.38,Subsurface_Weight=.0);noise(pl,b,3,.06,(.72,.695,.64),(.80,.78,.73),6,.02)
   p=[(0,FL),(R*.82,FL),(R*.845,FL+.05),(R*.86,FL+.15)]
   top=.40
@@ -106,25 +105,13 @@ def colour(c): GB.inputs['Base Color'].default_value=(c,c,c,1)
 def shot(f): sc.render.filepath=f;bpy.ops.render.render(write_still=True)
 if mode=='plate':      # the whole scene, calm
   liquid(0);slab(tip(0));colour(0);shot(OUT+'/plate-a.png');colour(.62);shot(OUT+'/plate-b.png')
-if mode=='finish':
-  slab(FL+.012,True);shot(OUT+'/finish.png')
+if mode=='mask':       # the outline of the bucket, to lift it off the studio
+  for o in list(sc.objects):
+    if o.name in('table','wall'):o.visible_camera=False
+  liquid(0);sc.render.film_transparent=True;shot(OUT+'/mask.png')
 if mode=='frames':
   x0,x1,y0,y1=map(float,extra[2:6]);sc.render.use_border=True;sc.render.use_crop_to_border=True
   sc.render.border_min_x=x0;sc.render.border_max_x=x1;sc.render.border_min_y=1-y1;sc.render.border_max_y=1-y0
   for i in map(int,extra[0].split(',')):
     t=.85+i*float(extra[1]);liquid(t);slab(tip(t))
     for n,c in(('a',0),('b',.62)):colour(c);shot(f'{OUT}/f{i:02d}-{n}.png')
-if mode=='tongs':
-  for o in list(sc.objects):
-    if o.name in('table','wall','bucket'):o.visible_camera=False
-  sc.render.film_transparent=True;st,b=mat('steel',(.62,.61,.59),.27,Metallic=1.0);noise(st,b,30,.05)
-  Z=-2.8;z=tip(0)+3.98+Z
-  def rod(pts,r):
-    c=bpy.data.curves.new('r','CURVE');c.dimensions='3D';c.bevel_depth=r;c.bevel_resolution=6;c.resolution_u=24;s=c.splines.new('BEZIER');s.bezier_points.add(len(pts)-1)
-    for q,p in zip(s.bezier_points,pts):q.co=p;q.handle_left_type=q.handle_right_type='AUTO'
-    c.materials.append(st);c.use_fill_caps=True;o=bpy.data.objects.new('r',c);sc.collection.objects.link(o)
-  rod([(-.12,-.17,z-.42),(-.10,-.42,z-.18),(-.02,-.62,z+.55),(.10,-.12,z+1.75),(1.0,.35,z+9)],.1)
-  rod([(.10,.17,z-.42),(.10,.42,z-.18),(.03,.62,z+.55),(.02,.12,z+1.75),(-1.0,-.35,z+9)],.1)
-  for x in(-.36,.12):rod([(-.12,-.40,z-.2),((x-.12)/2-.02,-.36,z-.26),(x,-.17,z-.44)],.075)
-  bpy.ops.mesh.primitive_cylinder_add(radius=.15,depth=.36,location=(.06,0,z+1.75),rotation=(math.pi/2,0,0));bpy.context.object.data.materials.append(st)
-  s=slab(tip(0)+Z);s.visible_camera=True;s.is_holdout=True;shot(OUT+'/tongs.png')
