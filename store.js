@@ -46,7 +46,7 @@ window.Store = (() => {
       },
       async favourite(tile, on) {
         const [db] = await ready;
-        if (!db) throw problem("Your favourites can't be saved from here.");
+        if (!db) throw problem("Your favorites can't be saved from here.");
         const doc = db.doc(`favourites/f${tile}`);
         await (on ? doc.set({ tile }) : doc.delete());
       },

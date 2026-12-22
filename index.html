@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Glaze library</title>
-<meta name="claude:search" content="A photo library of pottery glaze test tiles. Browse, search and filter by clay body and movement, pick by glaze colour, compare one glaze across clays, open any tile for its full record, and add or edit tiles with a new photo. Each cut-out piece sits on a soft field of its own glaze colour. Also: glaze catalogue, ceramic test tile viewer, swatch book.">
+<meta name="claude:search" content="A photo library of pottery glaze test tiles. Browse, search and filter by clay body and movement, pick by glaze color, compare one glaze across clays, open any tile for its full record, and add or edit tiles with a new photo. Each cut-out piece sits on a soft field of its own glaze color. Also: glaze catalogue, ceramic test tile viewer, swatch book.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Pottery glaze test tiles, with photos, clay bodies, coats and movement.">
 <meta name="theme-color" content="#a9c4cc" media="(prefers-color-scheme: light)">
@@ -32,25 +32,18 @@
   <div id="wall"></div>
 </header>
 
-<div id="colours" class="scroll" role="group" aria-label="Glaze colour"></div>
-
 <form class="tools" role="search">
-  <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20"/></svg><input id="q" type="search" placeholder="Search glazes, clay or tile number" aria-label="Search" autocomplete="off" enterkeyhint="search"></label>
-  <div class="pills scroll">
-    <button id="fav" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5.500 15.500 3 12.200 3 8.900 3 6.200 5 4.300 7.400 4.300c1.900 0 3.600 1 4.600 2.900 1-1.900 2.700-2.900 4.600-2.900C19 4.300 21 6.200 21 8.900c0 3.300-2.500 6.600-9 11.100z"/></svg><span>Favourites</span></button>
-    <button id="colour" type="button" aria-haspopup="dialog"></button>
-    <button id="clay" type="button" aria-haspopup="dialog"></button>
-    <button id="runs" type="button" aria-haspopup="dialog"></button>
-    <button id="layers" type="button" aria-haspopup="dialog"></button>
-    <button id="sort" type="button" aria-haspopup="dialog"></button>
-  </div>
+  <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20"/></svg><input id="q" type="search" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search"></label>
+  <button id="fav" class="tool" type="button" aria-pressed="false" aria-label="Show favorites only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5.500 15.500 3 12.200 3 8.900 3 6.200 5 4.300 7.400 4.300c1.900 0 3.600 1 4.600 2.900 1-1.900 2.700-2.900 4.600-2.900C19 4.300 21 6.200 21 8.900c0 3.300-2.500 6.600-9 11.100z"/></svg></button>
+  <button id="filter" class="tool" type="button" aria-haspopup="dialog" aria-label="Filter and sort"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span id="filtered"></span></button>
 </form>
 
+<div id="colours" class="scroll" role="group" aria-label="Glaze color"></div>
+
 <main>
-  <p id="count" role="status"></p>
+  <div class="summary"><p id="count" role="status"></p><button id="sidebyside" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6.500v14H4zM13.500 5H20v14h-6.500z"/></svg>Side by side</button></div>
   <section id="list" aria-label="Glaze tiles">
     <div id="view-tiles" class="grid"></div>
-    <button id="sidebyside" class="main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6.500v14H4zM13.500 5H20v14h-6.500z"/></svg>Compare two tiles, left and right</button>
     <div id="view-glazes" class="groups" hidden></div>
   </section>
   <section id="view-layering" aria-label="Layering" hidden>
@@ -66,7 +59,7 @@
     <div id="layered"></div>
     <h2 id="pairname"></h2>
     <div id="pairmode" role="group" aria-label="Which layer to change"><button type="button" value="over">Glazes on top</button><button type="button" value="under">Glazes underneath</button></div>
-    <div id="paircolours" role="group" aria-label="Glaze colour"></div>
+    <div id="paircolours" role="group" aria-label="Glaze color"></div>
     <div id="pairs"></div>
   </section>
   <section id="view-dip" aria-label="Dip" hidden>
@@ -131,8 +124,9 @@
 <div id="toast" role="status" popover="manual"></div>
 
 <dialog id="menu" aria-labelledby="menutitle" tabindex="-1" autofocus>
-  <h2 id="menutitle"></h2>
+  <div class="menubar"><h2 id="menutitle">Filter</h2><button id="reset" type="button">Reset</button></div>
   <div id="options"></div>
+  <button id="apply" class="main" type="button"></button>
 </dialog>
 
 <dialog id="editor" aria-labelledby="formtitle" tabindex="-1">
@@ -160,7 +154,7 @@
         <label class="least">Top Coats<input id="f-topCoats" name="topCoats" inputmode="numeric" autocomplete="off"></label>
         <label>Cone<input id="f-cone" name="cone" autocomplete="off"></label>
         <label>Runs/Movement<select id="f-runs" name="runs"><option value="">Not recorded</option><option>Low</option><option>Medium</option><option>High</option></select></label>
-        <label class="full">Glaze colour<select id="f-colour"></select></label>
+        <label class="full">Glaze color<select id="f-colour"></select></label>
         <label class="full">Notes<textarea id="f-notes" name="notes" rows="3"></textarea></label>
         <button id="remove" type="button" hidden>Delete tile</button>
       </div>

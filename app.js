@@ -207,8 +207,8 @@ function render() {
   const narrowed = state.q.trim() || state.colour || state.clay || state.runs || state.layers || state.fav;
   const n = list.length;
   const named = sets ? sets.filter(g => g[0].bottom).length : 0;
-  $("count").innerHTML = (n ? `${n} ${n === 1 ? "tile" : "tiles"}${named ? ` in ${named} ${named === 1 ? "glaze" : "glazes"}` : ""}` : state.fav && !favourites.size ? "No favourites yet. Tap the heart on any tile to keep it here." : "No tiles match these filters.")
-    + (narrowed ? `<button type="button" id="clear">Clear filters</button>` : "");
+  $("count").innerHTML = (n ? named ? `${named} ${named === 1 ? "glaze" : "glazes"}` : `${n} ${n === 1 ? "tile" : "tiles"}` : state.fav && !favourites.size ? "No favorites yet. Tap the heart on any tile to keep it here." : "No tiles match these filters.")
+    + (narrowed ? `<button type="button" id="clear">Clear</button>` : "");
   document.querySelectorAll("nav a").forEach(a => a.hash.slice(1) === state.view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   glide(document.querySelector("nav"));
   document.querySelectorAll("#colours button").forEach(b => b.setAttribute("aria-pressed", b.value === state.colour));
@@ -219,41 +219,48 @@ function render() {
 
 const syncFields = () => { $("q").value = state.q; };
 
-/* Filter buttons. Each choice has a small picture: the clay's colour, or how far the glaze moves. */
+/* The filter panel. Each choice has a small picture: the clay's color, or how far the glaze moves. */
 const clayDot = c => `<i class="dot" style="background:${CLAY_COLOURS[c] || "transparent"}"></i>`;
 const moveDots = n => `<span class="meter" aria-hidden="true">${LEVELS.map((_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
-const coat = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${n > 1 ? '<path d="M4 9h11v11H4z"/><path d="M9 9V4h11v11h-5"/>' : '<path d="M5.500 5.500h13v13h-13z"/>'}</svg>`;
-const paintDot = f => `<i class="dot" style="background:${PAINT[f]}"></i>`;
 const FILTERS = {
-  colour: { title: "Glaze colour", all: "All colours", mark: () => `<span class="dots">${["Red", "Tan", "Green", "Blue"].map(paintDot).join("")}</span>`, choices: () => FAMILIES.map(f => [f, f, paintDot(f)]) },
-  clay: { title: "Clay body", all: "All clays", mark: () => `<span class="dots">${CLAYS.slice(0, 4).map(clayDot).join("")}</span>`, choices: () => CLAYS.map(c => [c, c, clayDot(c)]) },
-  runs: { title: "Movement", all: "All movement", mark: () => moveDots(0), choices: () => [...LEVELS.map((l, i) => [l, `${l} movement`, moveDots(i + 1)]), ["none", "Movement not recorded", moveDots(0)]] },
-  layers: { title: "Layers", all: "All layers", mark: () => coat(2), choices: () => [["single", "Single glaze", coat(1)], ["layered", "With a top glaze", coat(2)]] },
-  sort: { title: "Sort", mark: () => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M4.500 15.500L8 19l3.500-3.500M16 19V5M12.500 8.500L16 5l3.500 3.500"/></svg>', choices: () => [["tile", "Sort by number"], ["name", "Sort by name"], ["colour", "Sort by colour"]] },
+  clay: { title: "Clay", choices: () => CLAYS.map(c => [c, c.replace(/ ([(#]|Brown|Clay).*/, ""), clayDot(c)]) },
+  runs: { title: "Movement", choices: () => [...LEVELS.map(l => [l, l, ""]), ["none", "Unknown", ""]] },
+  layers: { title: "Layers", choices: () => [["single", "Single glaze", ""], ["layered", "With a top glaze", ""]] },
+  sort: { title: "Sort by", choices: () => [["tile", "Number", ""], ["name", "Name", ""], ["colour", "Color", ""]] },
 };
 const chevron = '<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>';
+const NARROWING = ["clay", "runs", "layers"];
 function drawFilters() {
-  for (const [id, f] of Object.entries(FILTERS)) {
-    const chosen = f.choices().find(c => c[0] === state[id]);
-    $(id).innerHTML = `${chosen?.[2] || f.mark()}<span>${esc(chosen ? chosen[1] : f.all)}</span>${chevron}`;
-    $(id).classList.toggle("on", id !== "sort" && Boolean(chosen));
-  }
+  const on = NARROWING.filter(id => state[id]).length;
+  $("filtered").textContent = on || "";
+  $("filter").classList.toggle("on", on > 0);
+  $("filter").setAttribute("aria-label", on ? `Filter and sort, ${on} on` : "Filter and sort");
+  if ($("menu").open) drawMenu();
 }
 
-let menuFor = null;
 const roomy = matchMedia("(min-width: 700px)");
-function openMenu(id) {
-  const f = FILTERS[id], was = state[id], menu = $("menu");
-  menuFor = id;
-  const count = v => { state[id] = v; const n = filtered().length; state[id] = was; return n; };
-  $("menutitle").textContent = f.title;
-  $("options").innerHTML = [...(f.all ? [["", f.all, f.mark()]] : []), ...f.choices()].map(([v, name, mark]) =>
-    `<button type="button" value="${esc(v)}" aria-pressed="${v === was}">${mark ? `<span class="mark">${mark}</span>` : ""}<b>${esc(name)}</b>${id === "sort" ? "" : `<small>${count(v)}</small>`}<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></button>`).join("");
-  const at = $(id).getBoundingClientRect();
-  menu.style.cssText = roomy.matches ? `top:${at.bottom + 8}px;max-height:${Math.max(260, innerHeight - at.bottom - 20)}px;left:${Math.max(12, Math.min(at.left, innerWidth - 352))}px` : "";
+let menuHtml = "";
+function drawMenu() {
+  const html = Object.entries(FILTERS).map(([id, f]) => `<h3 id="by-${id}">${f.title}</h3><div class="choices" role="group" aria-labelledby="by-${id}">${f.choices().map(([v, name, mark]) => `<button type="button" data-by="${id}" value="${esc(v)}">${mark}${esc(name)}</button>`).join("")}</div>`).join("");
+  if (html !== menuHtml) $("options").innerHTML = menuHtml = html;
+  for (const b of $("options").querySelectorAll("button")) {
+    const id = b.dataset.by, was = state[id], on = b.value === was;
+    state[id] = b.value;
+    b.disabled = id !== "sort" && !on && !filtered().length; // it would leave nothing to show
+    state[id] = was;
+    b.setAttribute("aria-pressed", on);
+  }
+  const n = filtered().length;
+  $("apply").textContent = n ? `Show ${n} ${n === 1 ? "tile" : "tiles"}` : "No tiles match";
+  $("reset").hidden = !NARROWING.some(id => state[id]) && state.sort === "tile";
+}
+function openMenu() {
+  const menu = $("menu"), at = $("filter").getBoundingClientRect();
+  drawMenu();
+  menu.style.cssText = roomy.matches ? `top:${at.bottom + 8}px;max-height:${Math.max(260, innerHeight - at.bottom - 20)}px;left:${Math.max(12, at.right - 380)}px` : "";
   slideIn(menu);
 }
-function closeMenu() { if (menuFor) { menuFor = null; slideOut($("menu")); } }
+function closeMenu() { if ($("menu").open) slideOut($("menu")); }
 
 /* Tile pages: a row of full-width pages that scrolls sideways natively, so it follows the finger. */
 const deck = $("detail");
@@ -508,7 +515,7 @@ $("picks").addEventListener("click", e => {
 /* Favourites */
 const favourites = new Set();
 function drawHearts() {
-  const set = (b, tile) => { b.setAttribute("aria-pressed", favourites.has(tile)); b.setAttribute("aria-label", `Favourite tile ${tile}`); };
+  const set = (b, tile) => { b.setAttribute("aria-pressed", favourites.has(tile)); b.setAttribute("aria-label", `Favorite tile ${tile}`); };
   for (const { el } of kept.values()) { const b = el.querySelector("[data-heart]"); if (b) set(b, Number(b.dataset.heart)); }
   if (nowTile()) set($("heart"), nowTile().tile);
 }
@@ -532,7 +539,7 @@ async function toggleHeart(tile, b) {
   try { await job; } catch (err) {
     on ? favourites.delete(tile) : favourites.add(tile);
     refresh(); drawHearts();
-    toast(err.friendly ? err.message : "That favourite didn't save. Check your connection and try again.");
+    toast(err.friendly ? err.message : "That favorite didn't save. Check your connection and try again.");
   }
 }
 $("list").addEventListener("click", e => { const b = e.target.closest("[data-heart]"); if (b) toggleHeart(Number(b.dataset.heart), b); });
@@ -645,7 +652,7 @@ async function drawMix() {
   const usable = t => t && hasPhoto(t);
   const cover = over && (look(over, clay) || usable(upper) && { src: full(upper), edge: edgeOf(upper), rough: true });
   const base = look(under, clay) || usable(lower), can = base && (!over || cover);
-  say($("verdict"), `<p>${can ? `Not tested yet. This is an AI estimate from your photos${look(under, clay) && !cover?.rough ? `, with the colours adjusted for ${esc(clay)}` : ". One of these glazes hasn't been measured on this clay, so its colour may shift"}. Real firings can look very different.` : "You haven't tested this yet, and there isn't enough to go on for a preview."}</p><button class="main" type="button" data-act="add">Add this test</button>${extra}`);
+  say($("verdict"), `<p>${can ? `Not tested yet. This is an AI estimate from your photos${look(under, clay) && !cover?.rough ? `, with the colors adjusted for ${esc(clay)}` : ". One of these glazes hasn't been measured on this clay, so its color may shift"}. Real firings can look very different.` : "You haven't tested this yet, and there isn't enough to go on for a preview."}</p><button class="main" type="button" data-act="add">Add this test</button>${extra}`);
   if (!can) return void (box.innerHTML = "<p>No preview for this one</p>");
   try {
     const [b, t] = await Promise.all([dipLook(under, clay), cover && picture(cover.src)]);
@@ -696,7 +703,7 @@ function drawPairs() {
   $("pairs").innerHTML = list.map(g => {
     const t = hit(g);
     return `<button type="button" value="${esc(g)}" aria-pressed="${g === (pairing.mode === "over" ? over : under)}">${t ? plate(t) : `<span class="plate" data-paint style="${fieldOf(glazes.get(pairOf(g).over).color)}"></span>`}<b>${esc(glazeName(g))}</b><small>${t ? "Your real tile" : "AI-made preview"}</small></button>`;
-  }).join("") || "<p>No glazes in this colour.</p>";
+  }).join("") || "<p>No glazes in this color.</p>";
   document.querySelectorAll("#pairs [data-paint]").forEach(s => painter.observe(s));
   arrive([...$("pairs").children]);
 }
@@ -806,7 +813,7 @@ async function startDip() {
   const { real, own } = look, open = real || own;
   $("dipstamp").textContent = real ? "Your real tile" : "AI-made preview";
   $("dipstamp").classList.toggle("real", Boolean(real));
-  say($("dip-note"), `<p>${real ? `It comes out as your real tile, number ${esc(real.tile)}.` : `The finished tile is an estimate made by AI from your own photos${look.rough ? ". This glaze hasn't been measured on this clay, so its colour may shift" : `, with the colour adjusted for ${esc(clay)}`}. Real glazes react in the kiln and can look very different.`}</p>
+  say($("dip-note"), `<p>${real ? `It comes out as your real tile, number ${esc(real.tile)}.` : `The finished tile is an estimate made by AI from your own photos${look.rough ? ". This glaze hasn't been measured on this clay, so its color may shift" : `, with the color adjusted for ${esc(clay)}`}. Real glazes react in the kiln and can look very different.`}</p>
     ${open ? `<a class="other" href="#tile-${esc(open.tile)}">Open tile ${esc(open.tile)}</a>` : ""}`);
   if (!real && own) $("dip-note").firstChild.textContent = "The finished tile is made by AI, by painting the glaze from your photo onto a bare tile. Open the tile to see your real one.";
   let wait = 0;
@@ -1011,11 +1018,13 @@ $("f-colour").innerHTML = `<option value="">Not set</option>${FAMILIES.map(f => 
 
 document.querySelector(".tools").addEventListener("submit", e => { e.preventDefault(); $("q").blur(); });
 $("q").addEventListener("input", e => { state.q = e.target.value; refresh(); });
-for (const id of Object.keys(FILTERS)) $(id).addEventListener("click", () => openMenu(id));
+$("filter").addEventListener("click", openMenu);
+$("reset").addEventListener("click", () => { Object.assign(state, { clay: "", runs: "", layers: "", sort: "tile" }); refresh(); });
+$("apply").addEventListener("click", closeMenu);
 $("menu").addEventListener("click", e => {
   const b = e.target.closest("button"), box = $("menu").getBoundingClientRect();
-  if (b && menuFor) { state[menuFor] = b.value; refresh(); closeMenu(); }
-  else if (e.clientY < box.top || e.clientY > box.bottom || e.clientX < box.left || e.clientX > box.right) closeMenu();
+  if (b?.dataset.by) { const id = b.dataset.by; state[id] = id !== "sort" && state[id] === b.value ? "" : b.value; refresh(); } // tapping a choice again lets it go
+  else if (!b && (e.clientY < box.top || e.clientY > box.bottom || e.clientX < box.left || e.clientX > box.right)) closeMenu();
 });
 $("menu").addEventListener("cancel", e => { e.preventDefault(); closeMenu(); });
 /* Focus rings are for keyboards only, so a tap never leaves an outline behind. */
