@@ -2,7 +2,7 @@
    Inside Claude: the page's shared store, so they appear on every device.
    Anywhere else: this browser's own storage, on this device only. */
 window.Store = (() => {
-  const FIELDS = ["tile", "clay", "bottom", "bottomCoats", "top", "topCoats", "cone", "runs", "notes", "color", "photo"];
+  const FIELDS = ["tile", "clay", "bottom", "bottomCoats", "top", "topCoats", "cone", "runs", "notes", "color", "colour", "photo"];
   const plain = rec => Object.fromEntries(FIELDS.map(f => [f, rec[f] ?? null]));
   const problem = text => Object.assign(new Error(text), { friendly: true });
 

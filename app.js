@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const BASE = new Map(window.TILES.map(t => [t.tile, t]));
-let tiles = [], byTile = new Map(), spectrum = [], colourRank = new Map(), CLAYS = [];
+let tiles = [], byTile = new Map(), colourRank = new Map(), CLAYS = [];
 let saved = [];
 const key = v => (v || "").toLowerCase();
 const nameOf = t => t.bottom || "No glaze recorded";
@@ -12,7 +12,10 @@ const hasPhoto = t => Boolean(t.thumbUrl || t.photo);
 const VIEWS = ["tiles", "glazes", "table"];
 const LEVELS = ["Low", "Medium", "High"];
 
-const state = { view: "tiles", q: "", clay: "", runs: "", layers: "", sort: "tile" };
+const CLAY_COLOURS = { "Little Loafers (White)": "#e9dfc6", "Hazelnut Brown #211": "#bb9465", "Umbria Brown #266": "#75695d", "Scot's Red Clay": "#a84c31" };
+const FAMILIES = Object.keys(window.COLOURS);
+
+const state = { view: "tiles", q: "", colour: "", clay: "", runs: "", layers: "", sort: "tile" };
 let shown = [];
 let openedHere = false;
 
@@ -26,15 +29,18 @@ const plate = t => hasPhoto(t)
   ? `<span class="plate"><img src="${esc(thumb(t))}" alt="Tile ${esc(t.tile)}, ${esc(nameOf(t))} on ${esc(t.clay)}" loading="lazy" decoding="async" width="560" height="747"></span>`
   : `<span class="plate empty">No photo yet</span>`;
 
+const clayLine = t => `<span class="clay">${CLAY_COLOURS[t.clay] ? `<i style="background:${CLAY_COLOURS[t.clay]}"></i>` : ""}${esc(t.clay || "No clay recorded")}</span>`;
+
 const card = t => `<a class="card" href="#tile-${esc(t.tile)}">${plate(t)}
-  <h2>${esc(nameOf(t))}</h2>
-  ${t.top ? `<p>Top glaze: ${esc(t.top)}</p>` : ""}
-  <p>${esc(t.clay || "No clay recorded")}</p>
-  <p>Tile ${esc(t.tile)}${t.runs ? `, ${esc(key(t.runs))} movement` : ""}</p></a>`;
+  <span class="text"><b>${esc(nameOf(t))}</b>
+  ${t.top ? `<span>Top: ${esc(t.top)}</span>` : ""}
+  ${clayLine(t)}
+  <span class="foot"><span>Tile ${esc(t.tile)}</span>${t.runs ? `<span>${esc(t.runs)} movement</span>` : ""}</span></span></a>`;
 
 function filtered() {
   const words = key(state.q).split(/\s+/).filter(Boolean);
   const out = tiles.filter(t => {
+    if (state.colour && !coloursOf(t).includes(state.colour)) return false;
     if (state.clay && t.clay !== state.clay) return false;
     if (state.runs && (state.runs === "none" ? t.runs : t.runs !== state.runs)) return false;
     if (state.layers && (state.layers === "layered") !== Boolean(t.top)) return false;
@@ -71,19 +77,20 @@ function render() {
   const list = filtered();
   const sets = state.view === "glazes" ? groups(list) : null;
   shown = sets ? sets.flat() : list;
-  $("list").innerHTML = !list.length ? "" : sets ? sets.map(drawGroup).join("")
+  $("list").innerHTML = !list.length ? "" : sets ? `<div class="groups">${sets.map(drawGroup).join("")}</div>`
     : state.view === "table" ? drawTable(list) : `<div class="grid">${list.map(card).join("")}</div>`;
-  const narrowed = state.q.trim() || state.clay || state.runs || state.layers;
+  const narrowed = state.q.trim() || state.colour || state.clay || state.runs || state.layers;
   const n = list.length;
   const named = sets ? sets.filter(g => g[0].bottom).length : 0;
   $("count").innerHTML = (n ? `${n} ${n === 1 ? "tile" : "tiles"}${named ? ` in ${named} ${named === 1 ? "glaze" : "glazes"}` : ""}` : "No tiles match these filters.")
     + (narrowed ? `<button type="button" id="clear">Clear filters</button>` : "");
   document.querySelectorAll("nav a").forEach(a => a.hash.slice(1) === state.view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  document.querySelectorAll("#clays button").forEach(b => b.setAttribute("aria-pressed", b.value === state.clay));
+  document.querySelectorAll("#colours button").forEach(b => b.setAttribute("aria-pressed", b.value === state.colour));
+  for (const id of ["clay", "runs", "layers"]) $(id).classList.toggle("on", Boolean(state[id]));
 }
 
 function syncFields() {
-  for (const id of ["q", "runs", "layers", "sort"]) $(id).value = state[id];
+  for (const id of ["q", "clay", "runs", "layers", "sort"]) $(id).value = state[id];
 }
 
 /* Tile record */
@@ -94,13 +101,13 @@ function drawTile(t) {
   $("detail").innerHTML = (hasPhoto(t)
     ? `<div id="photo" style="background-image:url('${esc(thumb(t))}')"><button type="button" aria-label="Zoom photo"><img src="${esc(full(t))}" alt="Tile ${esc(t.tile)}, ${esc(nameOf(t))} on ${esc(t.clay)}"></button></div>`
     : `<div id="photo" class="empty">No photo yet</div>`)
-    + `<div class="info"><h2 id="name">${esc(nameOf(t))}</h2><p>${esc(t.clay ? `on ${t.clay}` : "No clay recorded")}</p>
+    + `<div class="info"><h2 id="name">${esc(nameOf(t))}</h2><p>${clayLine(t)}</p>
     <dl>${COLUMNS.map(([label, get]) => {
       const v = get(t);
       return `<div><dt>${esc(label)}</dt><dd${v == null ? ' class="none"' : ""}>${v == null ? "Not recorded" : esc(v)}${label === "Runs/Movement" ? meter : ""}</dd></div>`;
     }).join("")}</dl>
-    <button class="edit" type="button">${hasPhoto(t) ? "Edit tile" : "Add photo and details"}</button>
-    ${same.length ? `<h3>Same glaze on other clay</h3><div class="set">${same.map(o => `<a href="#tile-${esc(o.tile)}" data-swap>${plate(o)}<p>${esc(o.clay)}</p></a>`).join("")}</div>` : ""}</div>`;
+    ${hasPhoto(t) ? "" : `<button class="edit main" type="button">Add photo and details</button>`}
+    ${same.length ? `<h3>Same glaze on other clays</h3><div class="set">${same.map(o => `<a href="#tile-${esc(o.tile)}" data-swap>${plate(o)}<p>${esc(o.clay)}</p></a>`).join("")}</div>` : ""}</div>`;
   // If the large photo cannot load offline, the thumbnail behind it stays visible.
   $("detail").querySelector("#photo img")?.addEventListener("error", e => e.target.style.visibility = "hidden");
   if (!shown.includes(t)) shown = tiles;
@@ -143,32 +150,18 @@ function route() {
   }
 }
 
-/* Colour strip */
-let at = -1;
-function pick(i) {
-  i = Math.max(0, Math.min(spectrum.length - 1, i));
-  if (i === at) return;
-  at = i;
-  const t = spectrum[i], strip = $("spectrum"), lens = $("lens");
-  lens.hidden = false;
-  lens.firstElementChild.src = thumb(t);
-  const x = (i + .5) / spectrum.length * strip.clientWidth, half = lens.offsetWidth / 2;
-  lens.style.transform = `translate(${Math.max(8, Math.min(strip.clientWidth - 2 * half - 8, x - half))}px, -50%)`;
-  strip.setAttribute("aria-valuenow", i + 1);
-  strip.setAttribute("aria-valuetext", `${nameOf(t)} on ${t.clay}, tile ${t.tile}`);
-  $("picked").innerHTML = `<a href="#tile-${esc(t.tile)}"><span>${esc(nameOf(t))}, ${esc(t.clay)}</span><span>Open tile ${esc(t.tile)}</span></a>`;
-}
-
 /* Fields */
-$("runs").innerHTML = `<option value="">Any</option>${LEVELS.map(l => `<option>${l}</option>`).join("")}<option value="none">Not recorded</option>`;
+$("colours").innerHTML = FAMILIES.map(f => `<button type="button" value="${f}"><i style="background-image:url('${esc(thumb(BASE.get(window.COLOURS[f].swatch)))}')"></i>${f}</button>`).join("");
+$("f-colour").innerHTML = `<option value="">Not set</option>${FAMILIES.map(f => `<option>${f}</option>`).join("")}`;
+$("runs").innerHTML = `<option value="">All movement</option>${LEVELS.map(l => `<option value="${l}">${l} movement</option>`).join("")}<option value="none">Movement not recorded</option>`;
 
 document.querySelector(".tools").addEventListener("submit", e => { e.preventDefault(); $("q").blur(); });
 $("q").addEventListener("input", e => { state.q = e.target.value; render(); });
-for (const id of ["runs", "layers", "sort"]) $(id).addEventListener("change", e => { state[id] = e.target.value; render(); });
-$("clays").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.clay = b.value; render(); } });
+for (const id of ["clay", "runs", "layers", "sort"]) $(id).addEventListener("change", e => { state[id] = e.target.value; render(); });
+$("colours").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.colour = state.colour === b.value ? "" : b.value; render(); } });
 $("count").addEventListener("click", e => {
   if (e.target.id !== "clear") return;
-  Object.assign(state, { q: "", clay: "", runs: "", layers: "" });
+  Object.assign(state, { q: "", colour: "", clay: "", runs: "", layers: "" });
   syncFields(); render();
 });
 document.addEventListener("click", e => {
@@ -178,21 +171,6 @@ document.addEventListener("click", e => {
   const row = e.target.closest("tr[data-tile]");
   if (row) { openedHere = true; location.hash = `tile-${row.dataset.tile}`; }
 });
-
-const strip = $("spectrum");
-const pickAt = e => { const r = strip.getBoundingClientRect(); pick(Math.floor((e.clientX - r.left) / r.width * spectrum.length)); };
-strip.addEventListener("pointerdown", e => { strip.setPointerCapture(e.pointerId); pickAt(e); });
-strip.addEventListener("pointermove", pickAt);
-strip.addEventListener("keydown", e => {
-  const move = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
-  if (move) pick(at < 0 ? 0 : at + move);
-  else if (e.key === "Home") pick(0);
-  else if (e.key === "End") pick(spectrum.length - 1);
-  else if (e.key === "Enter" && at >= 0) { openedHere = true; location.hash = `tile-${spectrum[at].tile}`; }
-  else return;
-  e.preventDefault();
-});
-addEventListener("resize", () => { const i = at; if (i >= 0) { at = -1; pick(i); } });
 
 $("close").addEventListener("click", closeTile);
 $("prev").addEventListener("click", () => step(-1));
@@ -234,64 +212,55 @@ function colourKey(hex) {
   return [0, Math.round((hue + .04) % 1 * 14), light];
 }
 
+/* Suggests a colour button for a new photo. The person can change it in the form. */
+function guessColour(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, sat = max ? d / max : 0;
+  if (max < .13 || (max < .3 && sat < .3)) return "Black";
+  if (sat < .17) return max > .42 ? "White" : "Black";
+  const hue = 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  if (hue >= 172 && hue < 270) return "Blue";
+  if (hue >= 65 && hue < 172) return "Green";
+  if (hue >= 24 && hue < 65) return max > .45 ? "Tan" : "Brown";
+  if (hue >= 270 || hue < 6) return max < .4 ? "Purple" : sat > .62 ? "Red" : "Pink";
+  return max > .45 ? (sat > .62 ? "Red" : "Pink") : "Brown";
+}
+const coloursOf = t => t.colour ? [t.colour] : FAMILIES.filter(f => window.COLOURS[f].tiles.includes(t.tile));
+
 function rebuild() {
   const before = JSON.stringify(current() || null);
   byTile = new Map(BASE);
   for (const t of saved) byTile.set(t.tile, t);
   tiles = [...byTile.values()].sort((a, b) => a.tile - b.tile);
-  spectrum = tiles.filter(t => hasPhoto(t) && t.color).map(t => [t, colourKey(t.color)])
+  const ranked = tiles.filter(t => hasPhoto(t) && t.color).map(t => [t, colourKey(t.color)])
     .sort(([, a], [, b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(p => p[0]);
-  colourRank = new Map(spectrum.map((t, i) => [t.tile, i]));
+  colourRank = new Map(ranked.map((t, i) => [t.tile, i]));
   CLAYS = [...new Set(tiles.map(t => t.clay).filter(Boolean))];
   if (state.clay && !CLAYS.includes(state.clay)) state.clay = "";
   const glazes = new Map();
   for (const t of tiles) for (const g of [t.bottom, t.top]) if (g && !glazes.has(key(g))) glazes.set(key(g), g);
   const base = new Set(tiles.filter(t => t.bottom).map(t => key(t.bottom)));
-  $("clays").innerHTML = ["", ...CLAYS].map(c => `<button type="button" value="${esc(c)}">${esc(c || "All clay")}</button>`).join("");
+  $("clay").innerHTML = ["", ...CLAYS].map(c => `<option value="${esc(c)}">${esc(c || "All clays")}</option>`).join("");
+  $("clay").value = state.clay;
   $("clay-names").innerHTML = CLAYS.map(c => `<option value="${esc(c)}"></option>`).join("");
   $("glaze-names").innerHTML = [...glazes.values()].sort((a, b) => a.localeCompare(b)).map(g => `<option value="${esc(g)}"></option>`).join("");
   $("totals").textContent = `${tiles.length} test tiles, ${base.size} base glazes, ${CLAYS.length} clay bodies.`;
-  $("spectrum").setAttribute("aria-valuemax", spectrum.length);
-  at = -1;
-  $("lens").hidden = true;
-  $("picked").textContent = "Slide across the colours to find a glaze";
-  drawStrip();
   render();
   if ($("sheet").open && JSON.stringify(current() || null) !== before) current() ? drawTile(current()) : closeTile();
 }
 
-/* The ready-made strip is one image. Once a new photo joins, it is redrawn with a sliver from each. */
-let stripRun = 0;
 const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-async function drawStrip() {
-  const run = ++stripRun, canvas = $("strip"), list = spectrum;
-  if (!list.some(t => t.thumbUrl)) { canvas.hidden = true; return; }
-  const ready = await picture("photos/spectrum.webp").catch(() => null);
-  const fresh = await Promise.all(list.map(t => t.thumbUrl ? picture(t.thumbUrl).catch(() => null) : null));
-  if (run !== stripRun) return;
-  canvas.width = list.length * 12;
-  canvas.height = 260;
-  const g = canvas.getContext("2d");
-  list.forEach((t, i) => {
-    const im = fresh[i], n = window.SPECTRUM.indexOf(t.tile);
-    g.fillStyle = t.color;
-    g.fillRect(i * 12, 0, 12, 260);
-    if (im) g.drawImage(im, im.width * .35, im.height * .25, im.width * .04, im.height * .13, i * 12, 0, 12, 260);
-    else if (ready && !t.thumbUrl && n >= 0) g.drawImage(ready, n * 24, 0, 24, 260, i * 12, 0, 12, 260);
-  });
-  canvas.hidden = false;
-}
 
 /* Add and edit */
 const FORM = ["tile", "clay", "bottom", "bottomCoats", "top", "topCoats", "cone", "runs", "notes"];
-let editing = null, photo = null, previewUrl = null, touched = false, busy = false;
+let editing = null, photo = null, previewUrl = null, touched = false, busy = false, listed = "", colourChosen = false;
 const field = f => $(`f-${f}`);
 
 function note(text) { $("formnote").textContent = text; $("formnote").hidden = !text; if (text) $("editor").scrollTop = 0; }
 function preview(src) {
   const box = $("preview");
   box.classList.toggle("empty", !src);
-  if (!src) return void (box.textContent = "No photo yet");
+  if (!src) return void (box.textContent = "Add a photo");
   const img = new Image();
   img.src = src;
   img.alt = "Photo for this tile";
@@ -310,6 +279,8 @@ function openForm(t) {
   const n = t ? t.tile : tiles.find(isBlank)?.tile ?? Math.max(0, ...tiles.map(x => x.tile)) + 1;
   for (const f of FORM) field(f).value = (t || { tile: n })[f] ?? "";
   if (t?.runs && !field("runs").value) field("runs").add(new Option(t.runs, t.runs, true, true));
+  field("colour").value = listed = (t && coloursOf(t)[0]) || "";
+  colourChosen = Boolean(listed);
   field("tile").readOnly = Boolean(t);
   $("formtitle").textContent = t ? `Edit tile ${t.tile}` : "Add tile";
   $("remove").hidden = !t || !saved.some(s => s.tile === t.tile);
@@ -367,6 +338,7 @@ async function takePhoto(e) {
     photo = result;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     preview(previewUrl = URL.createObjectURL(photo.thumb));
+    if (!colourChosen) field("colour").value = guessColour(photo.color);
   } catch { if (job === reading) note("That photo couldn't be opened. Try taking it again or choosing another."); }
   finally { if (job === reading) $("save").disabled = false; }
 }
@@ -406,6 +378,9 @@ async function submitForm(e) {
   if (!rec.bottom && !photo && !(old && hasPhoto(old))) return wrong("bottom", "Add a photo or a bottom glaze first.");
   rec.photo = photo ? null : old?.photo ?? null;
   rec.color = photo ? photo.color : old?.color ?? null;
+  // Untouched tiles keep every colour they are listed under.
+  const colour = field("colour").value || null;
+  rec.colour = old && !old.colour && editing && colour === (listed || null) ? null : colour;
   const isNew = !editing;
   if (!await work("Saving", () => Store.save(rec, photo, saved.find(s => s.tile === rec.tile)))) return;
   $("editor").close();
@@ -420,9 +395,11 @@ async function removeTile() {
 }
 
 $("add").addEventListener("click", () => openForm());
+$("edit").addEventListener("click", () => openForm(current()));
 $("detail").addEventListener("click", e => { if (e.target.closest(".edit")) openForm(current()); });
 $("form").addEventListener("submit", submitForm);
 $("form").addEventListener("input", e => { if (e.target.type !== "file") { touched = true; settle(); } });
+field("colour").addEventListener("change", () => { colourChosen = true; });
 $("camera").addEventListener("change", takePhoto);
 $("library").addEventListener("change", takePhoto);
 $("cancel").addEventListener("click", closeForm);

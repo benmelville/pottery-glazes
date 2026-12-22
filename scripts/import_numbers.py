@@ -6,7 +6,6 @@
 Photos in the spreadsheet float over the table, so each one is matched to the
 row its centre sits in. The import stops if two photos land on the same row.
 """
-import colorsys
 import hashlib
 import io
 import json
@@ -81,26 +80,6 @@ def save_photo(job):
     return tile, tag, "#%02x%02x%02x" % tuple(rgb)
 
 
-def colour_key(hex_colour):
-    """Reds round to pinks by hue, then the near-greys from light to dark."""
-    r, g, b = (int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
-    hue, light, _ = colorsys.rgb_to_hls(r, g, b)
-    if max(r, g, b) - min(r, g, b) < .11:
-        return 1, 0, -light
-    return 0, round((hue + .04) % 1 * 14), light
-
-
-def save_spectrum(tiles):
-    """One strip with a sliver of every glaze, in colour order."""
-    strip = Image.new("RGB", (len(tiles) * 24, 260))
-    for i, t in enumerate(tiles):
-        im = Image.open(ROOT / f"photos/full/{t['photo']}.webp")
-        w, h = im.size
-        sliver = im.crop((int(w * .35), int(h * .25), int(w * .39), int(h * .38)))
-        strip.paste(sliver.resize((24, 260)), (i * 24, 0))
-    strip.save(ROOT / "photos/spectrum.webp", quality=84)
-
-
 def main():
     path = sys.argv[1]
     doc = Document(path)
@@ -136,13 +115,8 @@ def main():
         t["photo"] = f"{t['tile']}-{tag}" if tag else None
         t["color"] = rgb
 
-    by_colour = sorted((t for t in tiles if t["photo"]), key=lambda t: colour_key(t["color"]))
-    save_spectrum(by_colour)
-
     body = ",\n".join("  " + json.dumps(t, ensure_ascii=False) for t in tiles)
-    (ROOT / "data.js").write_text(
-        f"window.TILES = [\n{body}\n];\n"
-        f"window.SPECTRUM = {json.dumps([t['tile'] for t in by_colour])};\n", encoding="utf-8")
+    (ROOT / "data.js").write_text(f"window.TILES = [\n{body}\n];\n", encoding="utf-8")
     print(f"{len(tiles)} tiles, {len(saved)} photos")
 
 

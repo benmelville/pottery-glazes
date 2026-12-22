@@ -3,54 +3,43 @@
 <head>
 <meta charset="utf-8">
 <title>Glaze library</title>
-<meta name="claude:search" content="A photo library of pottery glaze test tiles. Browse, search and filter by clay body and movement, sort by colour, compare one glaze across clays, open any tile for its full record, and add or edit tiles with a new photo. White gallery look with very large serif lettering. Also: glaze catalogue, ceramic test tile viewer, swatch book.">
+<meta name="claude:search" content="A photo library of pottery glaze test tiles. Browse, search and filter by clay body and movement, pick by glaze colour, compare one glaze across clays, open any tile for its full record, and add or edit tiles with a new photo. Clean white catalogue with photo cards, colour swatches and filter buttons. Also: glaze catalogue, ceramic test tile viewer, swatch book.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Pottery glaze test tiles, with photos, clay bodies, coats and movement.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f0f0e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#121315" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Glazes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preload" href="fonts/forum.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="bar">
-  <span class="mark">Glaze library</span>
+<header class="top">
+  <h1>Glazes</h1>
   <nav aria-label="Views">
-    <a href="#tiles">Tiles</a>
-    <a href="#glazes">By glaze</a>
-    <a href="#table">Table</a>
+    <a href="#tiles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Tiles</a>
+    <a href="#glazes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/></svg>Compare</a>
+    <a href="#table"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg>List</a>
   </nav>
+  <button id="add" class="main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add tile</button>
 </header>
 
+<form class="tools" role="search">
+  <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20"/></svg><input id="q" type="search" placeholder="Search glazes, clay or tile number" aria-label="Search" autocomplete="off" enterkeyhint="search"></label>
+  <div class="pills scroll">
+    <select id="clay" aria-label="Clay body"></select>
+    <select id="runs" aria-label="Movement"></select>
+    <select id="layers" aria-label="Layers"><option value="">All layers</option><option value="single">Single glaze</option><option value="layered">With a top glaze</option></select>
+    <select id="sort" aria-label="Sort"><option value="tile">Sort by number</option><option value="name">Sort by name</option><option value="colour">Sort by colour</option></select>
+  </div>
+</form>
+
 <main>
-  <section class="hero" aria-label="All glazes by colour">
-    <div id="spectrum" role="slider" tabindex="0" aria-label="Browse glazes by colour" aria-valuemin="1">
-      <canvas id="strip" hidden></canvas>
-      <div id="lens" hidden><img alt=""></div>
-    </div>
-    <p id="picked">Slide across the colours to find a glaze</p>
-    <h1>Glazes</h1>
-  </section>
-
-  <form class="tools" role="search">
-    <input id="q" type="search" placeholder="Search glaze, clay, notes or tile number" aria-label="Search" autocomplete="off" enterkeyhint="search">
-    <div id="clays" class="scroll" role="group" aria-label="Clay body"></div>
-    <div class="selects">
-      <label>Movement <select id="runs"></select></label>
-      <label>Layers <select id="layers">
-        <option value="">Any</option><option value="single">Single glaze</option><option value="layered">With a top glaze</option>
-      </select></label>
-      <label>Sort <select id="sort">
-        <option value="tile">Tile number</option><option value="name">Glaze name</option><option value="colour">Colour</option>
-      </select></label>
-    </div>
-  </form>
-
+  <div id="colours" class="scroll" role="group" aria-label="Glaze colour"></div>
   <p id="count" role="status"></p>
   <section id="list" aria-label="Glaze tiles"></section>
 </main>
@@ -63,17 +52,16 @@
 
 <dialog id="sheet" tabindex="-1" autofocus aria-labelledby="name">
   <div class="sheetbar">
-    <button id="close" type="button">Close</button>
+    <button id="close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
     <span id="place"></span>
-    <span class="pair">
-      <button id="prev" type="button" aria-label="Previous tile">←</button>
-      <button id="next" type="button" aria-label="Next tile">→</button>
-    </span>
+    <button id="edit" type="button">Edit</button>
   </div>
   <div id="detail"></div>
+  <div class="pager">
+    <button id="prev" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Previous</button>
+    <button id="next" type="button">Next<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
 </dialog>
-
-<button id="add" type="button">Add tile</button>
 
 <dialog id="editor" aria-labelledby="formtitle" tabindex="-1">
   <form id="form" novalidate>
@@ -85,9 +73,9 @@
     <p id="formnote" role="alert" hidden></p>
     <div class="fields">
       <div class="shot">
-        <div id="preview" class="plate empty">No photo yet</div>
+        <div id="preview" class="plate empty">Add a photo</div>
         <div class="pick">
-          <label class="file">Take photo<input id="camera" type="file" accept="image/*" capture="environment"></label>
+          <label class="file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>Take photo<input id="camera" type="file" accept="image/*" capture="environment"></label>
           <label class="file">Choose photo<input id="library" type="file" accept="image/*"></label>
         </div>
       </div>
@@ -100,6 +88,7 @@
         <label class="least">Top Coats<input id="f-topCoats" name="topCoats" inputmode="numeric" autocomplete="off"></label>
         <label>Cone<input id="f-cone" name="cone" autocomplete="off"></label>
         <label>Runs/Movement<select id="f-runs" name="runs"><option value="">Not recorded</option><option>Low</option><option>Medium</option><option>High</option></select></label>
+        <label class="full">Glaze colour<select id="f-colour"></select></label>
         <label class="full">Notes<textarea id="f-notes" name="notes" rows="3"></textarea></label>
         <button id="remove" type="button" hidden>Delete tile</button>
       </div>
@@ -110,6 +99,7 @@
 </dialog>
 
 <script src="data.js"></script>
+<script src="colours.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>
 </body>

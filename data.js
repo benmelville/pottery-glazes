@@ -114,4 +114,3 @@ window.TILES = [
   {"tile": 113, "clay": null, "bottom": null, "bottomCoats": 3, "top": null, "topCoats": null, "cone": null, "runs": null, "notes": null, "photo": null, "color": null},
   {"tile": 114, "clay": null, "bottom": null, "bottomCoats": 3, "top": null, "topCoats": null, "cone": null, "runs": null, "notes": null, "photo": null, "color": null}
 ];
-window.SPECTRUM = [48, 20, 38, 42, 1, 45, 79, 49, 11, 69, 23, 107, 39, 110, 40, 58, 30, 25, 108, 98, 93, 83, 15, 91, 52, 77, 24, 66, 105, 87, 28, 56, 92, 63, 9, 104, 26, 96, 97, 62, 106, 95, 100, 18, 32, 43, 21, 99, 50, 34, 109, 3, 41, 4, 46, 59, 80, 35, 47, 103, 78, 57, 29, 22, 102, 90, 12, 10, 74, 27, 86, 85, 82, 65, 71, 101, 7, 84, 14, 53, 54, 37, 36, 61, 94, 76, 70, 6, 73, 55, 19, 89, 33, 31, 64, 67, 88, 44, 17, 60, 16, 72, 51, 81, 2, 75, 68, 5, 8, 13];

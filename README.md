@@ -2,9 +2,9 @@
 
 A photo library of pottery glaze test tiles for iPhone, iPad and any browser. It is plain HTML, CSS and JavaScript with no build step.
 
-- **Tiles**: every test tile, with search, filters for clay, movement and layers, and sorting by number, name or colour
-- **By glaze**: each glaze side by side on every clay it was tested on
-- **Table**: the original spreadsheet, every column
+- **Tiles**: every test tile, with search, colour swatches, filters for clay, movement and layers, and sorting
+- **Compare**: each glaze side by side on every clay it was tested on
+- **List**: every spreadsheet column
 - **Tile record**: large zoomable photo, all fields, and the same glaze on other clay
 - **Add tile**: take or choose a photo and fill in the same columns as the spreadsheet. Any tile can be edited too
 
@@ -31,4 +31,4 @@ This rewrites `data.js` and `photos/`. Photos are matched to rows by their posit
 
 Serve the folder from any static host. With GitHub Pages: Settings, Pages, Deploy from a branch, `main`, `/ (root)`. A Pages site is public, and Pages on a private repository needs a paid GitHub plan.
 
-Fonts: Forum and Hanken Grotesk, both under the SIL Open Font License.
+Font: Hanken Grotesk, under the SIL Open Font License.
