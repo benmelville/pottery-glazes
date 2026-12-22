@@ -118,7 +118,9 @@ function drawWall() {
   if (walled === state.colour) return;
   const first = walled === null;
   walled = state.colour;
-  const pick = walled ? tiles.filter(t => hasPhoto(t) && isCut(t) && coloursOf(t).includes(walled)) : [40, 3, 102, 34, 45, 28, 109].map(n => byTile.get(n)).filter(t => t && hasPhoto(t) && isCut(t));
+  const pick = walled ? tiles.filter(t => hasPhoto(t) && isCut(t) && coloursOf(t).includes(walled)) : [102, 34, 3, 40, 45, 28, 109].map(n => byTile.get(n)).filter(t => t && hasPhoto(t) && isCut(t));
+  // Neutral until a color is chosen, so the glazes bring the color.
+  document.querySelector(".top").classList.toggle("tinted", Boolean(walled));
   document.querySelector(".top").style.cssText = walled ? fieldOf(PAINT[walled]) : "";
   $("wall").innerHTML = pick.slice(0, 7).map(t => `<a href="#tile-${esc(t.tile)}"><img src="${esc(thumb(t))}" alt="${esc(nameOf(t))}, tile ${esc(t.tile)}" width="560" height="700"></a>`).join("");
   if (!calm.matches) [...$("wall").children].forEach((a, i) => a.firstChild.animate([{ transform: "translateY(22%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 620, delay: (first ? 80 : 0) + i * 45, easing: EASE, fill: "backwards" }));

@@ -3,6 +3,7 @@
 /* Colour comes from the glazes. Each piece sets --h (hue) and --c (strength) and sits on --field. */
 :root {
   color-scheme: light dark;
+  --home: #e7e2d9;
   --bg: #fff; --ink: #161616; --soft: #62615e; --line: #dfdedb; --fill: #f1f0ee; --edge: #c9c7c3; --pop: #fff; --glass: rgb(255 255 255 / .94);
   --fl: .875; --fc: .04; --hl: .8; --hc: .085;
   --l: max(16px, 3vw, env(safe-area-inset-left, 0px));
@@ -12,9 +13,9 @@
   --b: env(safe-area-inset-bottom, 0px);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme=light]) { --bg: #131313; --ink: #f5f4f1; --soft: #aaa8a3; --line: #343331; --fill: #242322; --edge: #4c4a47; --pop: #1e1d1c; --glass: rgb(28 28 27 / .94); --lens: rgb(34 34 34 / .6); --rim: rgb(255 255 255 / .5); --thumb: rgb(255 255 255 / .2); --fl: .43; --fc: .042; --hl: .42; --hc: .075; }
+  :root:not([data-theme=light]) { --home: #2b2825; --bg: #131313; --ink: #f5f4f1; --soft: #aaa8a3; --line: #343331; --fill: #242322; --edge: #4c4a47; --pop: #1e1d1c; --glass: rgb(28 28 27 / .94); --lens: rgb(34 34 34 / .6); --rim: rgb(255 255 255 / .5); --thumb: rgb(255 255 255 / .2); --fl: .43; --fc: .042; --hl: .42; --hc: .075; }
 }
-:root[data-theme=dark] { color-scheme: dark; --bg: #131313; --ink: #f5f4f1; --soft: #aaa8a3; --line: #343331; --fill: #242322; --edge: #4c4a47; --pop: #1e1d1c; --glass: rgb(28 28 27 / .94); --lens: rgb(34 34 34 / .6); --rim: rgb(255 255 255 / .5); --thumb: rgb(255 255 255 / .2); --fl: .43; --fc: .042; --hl: .42; --hc: .075; }
+:root[data-theme=dark] { color-scheme: dark; --home: #2b2825; --bg: #131313; --ink: #f5f4f1; --soft: #aaa8a3; --line: #343331; --fill: #242322; --edge: #4c4a47; --pop: #1e1d1c; --glass: rgb(28 28 27 / .94); --lens: rgb(34 34 34 / .6); --rim: rgb(255 255 255 / .5); --thumb: rgb(255 255 255 / .2); --fl: .43; --fc: .042; --hl: .42; --hc: .075; }
 :root[data-theme=light] { color-scheme: light; }
 
 * { box-sizing: border-box; min-width: 0; }
@@ -40,8 +41,9 @@ html:not(.keys) :focus-visible { outline: none; }
 
 /* Opening wall */
 .top {
-  --h: 218; --c: .62; position: relative; overflow: hidden; padding: calc(var(--big) + var(--t)) 0 0; background: oklch(var(--hl) calc(var(--c) * var(--hc)) var(--h)); transition: background-color .6s;
+  position: relative; overflow: hidden; padding: calc(var(--big) + var(--t)) 0 0; background: var(--home); transition: background-color .6s;
 }
+.top.tinted { background: oklch(var(--hl) calc(var(--c) * var(--hc)) var(--h)); }
 /* The bar shrinks with the first bit of scrolling; app.js sets --p from 0 to 1. */
 .bar {
   position: fixed; z-index: 6; inset: 0 0 auto; display: flex; align-items: center; gap: 12px;
