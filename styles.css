@@ -43,16 +43,21 @@ html:not(.keys) :focus-visible { outline: none; }
 .top {
   position: relative; overflow: hidden; padding: calc(var(--big) + var(--t)) 0 0; background: var(--home); transition: background-color .45s;
 }
-.top[data-tint=color] { background: oklch(var(--hl) calc(var(--c) * var(--hc)) var(--h)); }
-.top[data-tint=dip] { background: oklch(var(--hl) calc(pow(var(--c), .6) * var(--hc) * 1.9) var(--h)); }
-.top[data-tint=layering] { background: oklch(var(--fl) calc(var(--c) * var(--fc)) var(--h)); }
+.top[data-tint=color] { background-color: oklch(var(--hl) calc(var(--c) * var(--hc)) var(--h)); }
+.top[data-tint=dip] { background-color: oklch(var(--hl) calc(pow(var(--c), .6) * var(--hc) * 1.9) var(--h)); }
+.top[data-tint=layering] { background-color: oklch(var(--fl) calc(var(--c) * var(--fc)) var(--h)); }
 /* The bar shrinks with the first bit of scrolling; app.js sets --p from 0 to 1. */
 .bar {
   position: fixed; z-index: 6; inset: 0 0 auto; display: flex; align-items: center; gap: 12px;
   height: calc(var(--t) + var(--big) - (var(--big) - var(--small)) * var(--p)); padding: var(--t) var(--r) 0 var(--l);
 }
-.bar::before { content: ""; position: absolute; inset: 0; opacity: var(--p); background: color-mix(in srgb, var(--bg) 66%, transparent); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 9%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--rim) 30%, transparent); }
+/* Once scrolled, the clock area, title and search are one plain surface that fades out over the tiles.
+   iPhone paints the clock area in the page color, so anything see-through here would show as separate bands. */
+.bar::before { content: ""; position: absolute; inset: 0; opacity: var(--p); background: var(--bg); }
+.bar::after, .tools::after { content: ""; position: absolute; inset: 100% 0 auto; height: 14px; background: linear-gradient(var(--bg), transparent); pointer-events: none; }
+.bar::after { opacity: var(--p); }
 .bar > * { position: relative; }
+@media (display-mode: standalone) { .top { background-image: linear-gradient(var(--bg), transparent 72px); } }
 .bar h1 { margin-right: auto; transform-origin: 0 50%; transform: scale(calc(1 - (1 - var(--shrink)) * var(--p))); }
 .bar #add { transform-origin: 100% 50%; transform: scale(calc(1 - .14 * var(--p))); }
 
@@ -62,7 +67,7 @@ nav, .pager, :is(#sheet, #duel) .sheetbar button {
   -webkit-backdrop-filter: blur(16px) saturate(200%); backdrop-filter: blur(16px) saturate(200%);
   box-shadow: inset 0 1px 1px var(--rim), inset 0 -1px 1px color-mix(in srgb, var(--rim) 45%, transparent), inset 0 0 10px color-mix(in srgb, var(--rim) 22%, transparent), 0 0 0 .5px rgb(0 0 0 / .14), 0 10px 30px rgb(0 0 0 / .2);
 }
-@media (prefers-reduced-transparency: reduce) { nav, .pager, :is(#sheet, #duel) .sheetbar button, .bar::before { background: var(--bg); } }
+@media (prefers-reduced-transparency: reduce) { nav, .pager, :is(#sheet, #duel) .sheetbar button { background: var(--bg); } }
 h1 { margin: 0; font-size: clamp(58px, 11vw, 124px); line-height: .84; font-weight: 600; font-stretch: 84%; letter-spacing: -.055em; margin-left: -.04em; }
 #wall { grid-column: 1 / -1; display: flex; justify-content: center; margin: 0 -40px -42px; }
 #wall a { flex: 0 0 auto; width: clamp(172px, 21vw, 270px); margin: 0 -14px; transition: transform .35s cubic-bezier(.32, .72, 0, 1); }
@@ -96,7 +101,7 @@ nav a[aria-current] { font-weight: 650; }
 #colours button[aria-pressed=true] i { transform: scale(.8); box-shadow: 0 0 0 4px var(--bg), 0 0 0 6.5px var(--ink); }
 
 /* Search and filters */
-.tools { position: sticky; top: calc(var(--small) + var(--t)); z-index: 4; display: flex; gap: 8px; padding: 12px var(--r) 10px var(--l); background: color-mix(in srgb, var(--bg) 80%, transparent); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); }
+.tools { position: sticky; top: calc(var(--small) + var(--t)); z-index: 4; display: flex; gap: 8px; padding: 12px var(--r) 10px var(--l); background: var(--bg); }
 .search { position: relative; display: block; margin: 0 var(--r) 0 var(--l); }
 .search svg { position: absolute; left: 0; top: 14px; pointer-events: none; }
 #q { width: 100%; height: 48px; padding: 0 14px 0 44px; border: 0; border-radius: 24px; background: var(--fill); font-size: 17px; appearance: none; -webkit-appearance: none; outline-offset: 0; }
