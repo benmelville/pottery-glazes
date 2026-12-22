@@ -19,6 +19,7 @@
 </head>
 <body>
 <header class="top">
+  <div class="bar">
   <h1>Glazes</h1>
   <nav aria-label="Views">
     <a href="#tiles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Tiles</a>
@@ -27,6 +28,7 @@
     <a href="#dip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16l-1.500 9h-13zM9 11V4h6v7"/></svg>Dip</a>
   </nav>
   <button id="add" class="main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add tile</button>
+  </div>
   <div id="wall"></div>
 </header>
 
@@ -55,23 +57,25 @@
     <div id="mixer" class="bench">
       <div id="result" class="stage"></div>
       <div class="mix">
+        <div id="mix-clay" class="clays" role="group" aria-label="Clay"></div>
         <button id="mix-over" class="layer" type="button"></button>
         <button id="mix-under" class="layer" type="button"></button>
-        <div id="mix-clay" class="clays" role="group" aria-label="Clay"></div>
         <div id="verdict" class="verdict"></div>
       </div>
     </div>
     <div id="layered"></div>
-    <h2>Layering chart</h2>
-    <p>Find the glaze underneath on the left and the glaze on top along the top. Photos on the diagonal are each glaze on its own, and outlined photos are layers you have tested. Tap any square to see that pair above.</p>
-    <div id="chart" tabindex="0" role="region" aria-label="Layering chart"></div>
+    <h2 id="pairname"></h2>
+    <div id="pairmode" role="group" aria-label="Which layer to change"><button type="button" value="over">Glazes on top</button><button type="button" value="under">Glazes underneath</button></div>
+    <div id="paircolours" role="group" aria-label="Glaze colour"></div>
+    <div id="pairs"></div>
   </section>
   <section id="view-dip" aria-label="Dip" hidden>
-    <div id="dipper" class="bench">
-      <div id="dipstage" class="stage"><canvas id="dipcanvas" role="img"></canvas><span class="stamp" id="dipstamp"></span><button id="redip" type="button">Dip again</button></div>
+    <div id="dipper">
+      <div id="dipstage"><canvas id="dipcanvas" role="img"></canvas></div>
       <div class="mix">
-        <button id="dip-glaze" class="layer" type="button"></button>
+        <div class="replay"><span class="stamp" id="dipstamp"></span><button id="redip" type="button">Dip again</button></div>
         <div id="dip-clay" class="clays" role="group" aria-label="Clay"></div>
+        <button id="dip-glaze" class="layer" type="button"></button>
         <div id="dip-note" class="verdict"></div>
       </div>
     </div>
