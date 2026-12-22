@@ -1,6 +1,6 @@
 /* Works offline: the app and all small photos are saved on first visit,
    and large photos, previews and bare tiles are saved once they have been opened. */
-const SHELL = "glaze-shell-v15";
+const SHELL = "glaze-shell-v16";
 const PHOTOS = "glaze-photos-v1";
 const FILES = ["./", "styles.css", "app.js", "store.js", "data.js", "colours.js", "previews.js", "manifest.webmanifest", "fonts/instrument-sans.woff2", "icons/icon-192.png"];
 
@@ -41,11 +41,11 @@ self.addEventListener("fetch", e => {
     })());
     return;
   }
-  // Everything else: newest from the network, saved copy when offline.
+  // Everything else: newest from the network (never the browser's own older copy), saved copy when offline.
   e.respondWith((async () => {
     const cache = await caches.open(SHELL);
     try {
-      const res = await fetch(e.request);
+      const res = await fetch(e.request, { cache: "no-cache" });
       if (res.status === 200) e.waitUntil(cache.put(e.request, res.clone()));
       return res;
     } catch (err) {

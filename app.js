@@ -28,10 +28,13 @@ const FAMILIES = Object.keys(window.COLOURS);
 
 const EASE = "cubic-bezier(.32, .72, 0, 1)";
 
-/* The top bar shrinks over the first 90 pixels of scrolling. */
-let bar = -1;
-const shrink = () => { const p = Math.min(1, Math.max(0, scrollY / 90)); if (p !== bar) document.documentElement.style.setProperty("--p", bar = p); };
-addEventListener("scroll", shrink, { passive: true });
+/* Search stays at the top once the header has scrolled away, and then also covers the clock area above it. */
+let stuck = false;
+const stick = () => {
+  const top = document.querySelector(".top"), now = scrollY > 0 && top.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(top.firstElementChild).paddingTop);
+  if (now !== stuck) document.querySelector(".tools").classList.toggle("stuck", stuck = now);
+};
+addEventListener("scroll", stick, { passive: true });
 
 /* Motion. Things arrive by rising and settling, one just after another; things that stay glide to their new place. */
 const onScreen = el => { const r = el.getBoundingClientRect(); return r.width && r.bottom > -40 && r.top < innerHeight + 40; };
@@ -196,7 +199,7 @@ function showView(view) {
   state.view = view;
   render();
   scrollTo({ top: fresh ? 0 : places[view] || 0, behavior: "instant" });
-  shrink();
+  stick();
   arrive(pieces(view));
   if (view === "dip" && dipScene && !dipScene.done) startDip(); // it was left part way
 }
@@ -1387,7 +1390,12 @@ window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot();
 addEventListener("hashchange", route);
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  Promise.resolve().then(() => navigator.serviceWorker.register("sw.js")).then(() => {
+  // A new version is looked for on opening and on coming back, and shown at once unless something is open or being typed.
+  let waiting = false;
+  const renew = () => { if (waiting && (document.hidden || (!document.querySelector("dialog[open]") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)))) { waiting = false; location.reload(); } };
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener("controllerchange", () => { waiting = true; renew(); });
+  Promise.resolve().then(() => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })).then(reg => {
+    document.addEventListener("visibilitychange", () => { if (document.hidden) return; renew(); reg.update().catch(() => {}); });
     const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
     $("install").hidden = Boolean(installed);
   }).catch(() => {});
