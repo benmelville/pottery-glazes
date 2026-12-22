@@ -6,8 +6,13 @@ A photo library of pottery glaze test tiles for iPhone, iPad and any browser. It
 - **By glaze**: each glaze side by side on every clay it was tested on
 - **Table**: the original spreadsheet, every column
 - **Tile record**: large zoomable photo, all fields, and the same glaze on other clay
+- **Add tile**: take or choose a photo and fill in the same columns as the spreadsheet. Any tile can be edited too
 
 Once added to the Home Screen it opens full screen and works offline.
+
+## Where added tiles are saved
+
+`store.js` picks the place. As a Claude artifact, tiles and photos go in the artifact's own database and appear on every device. On any other host they stay in that browser, on that device only. Saved tiles sit on top of `data.js`, so running the import again does not remove them.
 
 ## Run it locally
 

@@ -2,7 +2,7 @@
    and each large photo is saved once it has been opened. */
 const SHELL = "glaze-shell-v1";
 const PHOTOS = "glaze-photos-v1";
-const FILES = ["./", "styles.css", "app.js", "data.js", "manifest.webmanifest", "fonts/forum.woff2", "fonts/hanken-grotesk.woff2", "photos/spectrum.webp", "icons/icon-192.png"];
+const FILES = ["./", "styles.css", "app.js", "store.js", "data.js", "manifest.webmanifest", "fonts/forum.woff2", "fonts/hanken-grotesk.woff2", "photos/spectrum.webp", "icons/icon-192.png"];
 
 self.window = self;
 importScripts("data.js");

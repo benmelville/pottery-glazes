@@ -45,6 +45,7 @@ nav a[aria-current] { color: var(--ink); text-decoration: underline; text-underl
   background: var(--plate) url(photos/spectrum.webp) 0 0 / 100% 100% no-repeat; user-select: none; -webkit-user-select: none;
 }
 #spectrum:focus-visible { outline-offset: -4px; outline-color: #fff; }
+#strip { position: absolute; inset: 0; width: 100%; height: 100%; }
 #lens {
   position: absolute; top: 50%; left: 0; width: clamp(104px, 14vw, 168px); aspect-ratio: 3 / 4;
   border: 3px solid #fff; pointer-events: none; background: #ebebe9;
@@ -124,6 +125,43 @@ footer {
   border-top: 1px solid var(--line); color: var(--soft);
 }
 footer p { margin: 0 0 6px; max-width: 62ch; }
+
+/* Add and edit */
+#add {
+  position: fixed; z-index: 4; right: var(--gut-r); bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  min-height: 52px; padding: 0 24px; border: 0; background: var(--ink); color: var(--bg); font-weight: 550; cursor: pointer;
+}
+footer { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+#save { justify-self: end; font-weight: 650; }
+#save:disabled { opacity: .45; }
+#formnote { margin: 0 var(--gut-r) 14px var(--gut-l); padding: 12px 14px; background: var(--plate); }
+.fields { display: grid; gap: 28px; padding: 4px var(--gut-r) calc(48px + env(safe-area-inset-bottom, 0px)) var(--gut-l); }
+.shot { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: end; }
+.pick { display: grid; gap: 10px; }
+.file { position: relative; display: grid; place-items: center; min-height: 52px; padding: 0 8px; border: 1px solid var(--ink); text-align: center; cursor: pointer; }
+.file:first-child { background: var(--ink); color: var(--bg); }
+.file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.file:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; }
+.inputs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px 16px; align-content: start; }
+.inputs label { grid-column: span 3; color: var(--soft); font-size: 14px; }
+.inputs .most { grid-column: span 4; }
+.inputs .least { grid-column: span 2; white-space: nowrap; }
+.inputs .full { grid-column: 1 / -1; }
+.inputs input, .inputs textarea {
+  display: block; width: 100%; min-height: 46px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  background: none; color: var(--ink); font-size: 17px; appearance: none; -webkit-appearance: none;
+}
+.inputs select { height: 46px; font-size: 17px; }
+.inputs textarea { resize: vertical; line-height: 1.4; }
+.inputs input[readonly] { color: var(--soft); }
+#remove, .edit { justify-self: start; min-height: 48px; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+#remove { grid-column: 1 / -1; }
+.edit { margin-top: 14px; }
+@media (min-width: 700px) {
+  .fields { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: clamp(28px, 5vw, 72px); max-width: 1180px; margin: 0 auto; }
+  .shot { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .pick { grid-template-columns: 1fr 1fr; }
+}
 
 /* Tile record */
 dialog {

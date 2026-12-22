@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Glaze library</title>
-<meta name="claude:search" content="A photo library of pottery glaze test tiles. Browse, search and filter by clay body and movement, sort by colour, compare one glaze across clays, and open any tile for its full record. White gallery look with very large serif lettering. Also: glaze catalogue, ceramic test tile viewer, swatch book.">
+<meta name="claude:search" content="A photo library of pottery glaze test tiles. Browse, search and filter by clay body and movement, sort by colour, compare one glaze across clays, open any tile for its full record, and add or edit tiles with a new photo. White gallery look with very large serif lettering. Also: glaze catalogue, ceramic test tile viewer, swatch book.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Pottery glaze test tiles, with photos, clay bodies, coats and movement.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -30,6 +30,7 @@
 <main>
   <section class="hero" aria-label="All glazes by colour">
     <div id="spectrum" role="slider" tabindex="0" aria-label="Browse glazes by colour" aria-valuemin="1">
+      <canvas id="strip" hidden></canvas>
       <div id="lens" hidden><img alt=""></div>
     </div>
     <p id="picked">Slide across the colours to find a glaze</p>
@@ -56,6 +57,7 @@
 
 <footer>
   <p id="totals"></p>
+  <p id="saved"></p>
   <p id="install" hidden>To keep this on your iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.</p>
 </footer>
 
@@ -71,7 +73,44 @@
   <div id="detail"></div>
 </dialog>
 
+<button id="add" type="button">Add tile</button>
+
+<dialog id="editor" aria-labelledby="formtitle" tabindex="-1">
+  <form id="form" novalidate>
+    <div class="sheetbar">
+      <button id="cancel" type="button">Cancel</button>
+      <strong id="formtitle">Add tile</strong>
+      <button id="save" type="submit">Save</button>
+    </div>
+    <p id="formnote" role="alert" hidden></p>
+    <div class="fields">
+      <div class="shot">
+        <div id="preview" class="plate empty">No photo yet</div>
+        <div class="pick">
+          <label class="file">Take photo<input id="camera" type="file" accept="image/*" capture="environment"></label>
+          <label class="file">Choose photo<input id="library" type="file" accept="image/*"></label>
+        </div>
+      </div>
+      <div class="inputs">
+        <label>Tile #<input id="f-tile" name="tile" inputmode="numeric" autocomplete="off" required></label>
+        <label>Clay Body<input id="f-clay" name="clay" list="clay-names" autocomplete="off"></label>
+        <label class="most">Bottom Glaze<input id="f-bottom" name="bottom" list="glaze-names" autocomplete="off"></label>
+        <label class="least">Bottom Coats<input id="f-bottomCoats" name="bottomCoats" inputmode="numeric" autocomplete="off"></label>
+        <label class="most">Top Glaze<input id="f-top" name="top" list="glaze-names" autocomplete="off"></label>
+        <label class="least">Top Coats<input id="f-topCoats" name="topCoats" inputmode="numeric" autocomplete="off"></label>
+        <label>Cone<input id="f-cone" name="cone" autocomplete="off"></label>
+        <label>Runs/Movement<select id="f-runs" name="runs"><option value="">Not recorded</option><option>Low</option><option>Medium</option><option>High</option></select></label>
+        <label class="full">Notes<textarea id="f-notes" name="notes" rows="3"></textarea></label>
+        <button id="remove" type="button" hidden>Delete tile</button>
+      </div>
+    </div>
+    <datalist id="clay-names"></datalist>
+    <datalist id="glaze-names"></datalist>
+  </form>
+</dialog>
+
 <script src="data.js"></script>
+<script src="store.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
