@@ -28,13 +28,17 @@ const FAMILIES = Object.keys(window.COLOURS);
 
 const EASE = "cubic-bezier(.32, .72, 0, 1)";
 
-/* Search stays at the top once the header has scrolled away, and then also covers the clock area above it. */
-let stuck = false;
+/* iPhone fills the clock area with the page color. While the header is in view that is the header's own color, so the two are one. */
+let crown = "", crowned = "";
 const stick = () => {
-  const top = document.querySelector(".top"), now = scrollY > 0 && top.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(top.firstElementChild).paddingTop);
-  if (now !== stuck) document.querySelector(".tools").classList.toggle("stuck", stuck = now);
+  const top = document.querySelector(".top"), covered = document.querySelector("dialog[open]:not(#menu, .going)");
+  const now = covered || top.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(top.firstElementChild).paddingTop) ? "" : crown;
+  if (now === crowned) return;
+  document.documentElement.style.backgroundColor = crowned = now;
+  document.querySelectorAll("meta[name=theme-color]").forEach(m => { m.dataset.plain ??= m.content; m.content = now || m.dataset.plain; });
 };
 addEventListener("scroll", stick, { passive: true });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => drawTop());
 
 /* Motion. Things arrive by rising and settling, one just after another; things that stay glide to their new place. */
 const onScreen = el => { const r = el.getBoundingClientRect(); return r.width && r.bottom > -40 && r.top < innerHeight + 40; };
@@ -122,6 +126,15 @@ function drawTop() {
   const top = document.querySelector(".top"), v = state.view;
   top.style.cssText = v === "dip" ? $("dipper").style.cssText : v === "layering" ? $("mixer").style.cssText : v === "tiles" && state.colour ? fieldOf(PAINT[state.colour]) : "";
   top.dataset.tint = !top.style.cssText ? "" : WHOLE.includes(v) ? v : "color";
+  crown = "";
+  if (top.dataset.tint) { // read the color it is heading for, not one half way through its change
+    const probe = top.cloneNode();
+    probe.style.cssText += ";position:fixed;visibility:hidden;transition:none";
+    document.body.append(probe);
+    crown = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+  }
+  stick();
 }
 function drawWall() {
   if (walled === state.colour) return;
@@ -349,7 +362,7 @@ deck.addEventListener("scroll", () => {
   setNow(Math.max(0, Math.min(pages.length - 1, Math.round(deck.scrollLeft / deckWidth))));
   clearTimeout(settle1);
   settle1 = setTimeout(() => {
-    if (!sheetOpen || duel) return;
+    if (!sheetOpen || duel || location.hash !== routed) return;
     if (nowTile() !== current()) location.replace(`#tile-${nowTile().tile}`);
     [...deck.children].forEach((p, n) => { if (n !== now) p.scrollTop = 0; });
   }, 180);
@@ -370,6 +383,7 @@ function slideIn(el) {
   el.getAnimations().forEach(a => a.cancel());
   el.style.transform = "";
   if (!el.open) el.showModal();
+  stick();
   el.focus();
   el.classList.remove("going");
   if (!calm.matches) el.animate([away(el), HOME], { duration: el.id === "menu" ? 340 : 440, easing: EASE });
@@ -377,8 +391,9 @@ function slideIn(el) {
 function slideOut(el) {
   const from = el.style.transform ? { opacity: 1, transform: el.style.transform } : HOME; // a swipe may have moved it already
   el.style.transform = "";
-  if (calm.matches) return el.close();
+  if (calm.matches) { el.close(); return stick(); }
   el.classList.add("going");
+  stick();
   const a = el.animate([from, away(el)], { duration: el.id === "menu" ? 240 : 320, easing: EASE, fill: "forwards" });
   a.finished.then(() => { el.close(); a.cancel(); }, () => {});
 }
@@ -425,7 +440,9 @@ function closeTile() {
   sheet.addEventListener("touchcancel", drop);
 }
 
+let routed = location.hash; // the address last acted on; if it differs, a tap is still on its way and must not be overwritten
 function route() {
+  routed = location.hash;
   const pair = location.hash.match(/^#compare-(\d+)-(\d+)$/)?.slice(1).map(n => byTile.get(Number(n)));
   if (pair?.every(t => t && hasPhoto(t))) return openDuel(pair);
   if (duel) { duel = null; slideOut($("duel")); }
@@ -523,7 +540,7 @@ sides.forEach((s, n) => {
     duel[n] = t;
     drawDuel();
     clearTimeout(settle2);
-    settle2 = setTimeout(() => { if (duel) location.replace(hashOf(duel)); }, 220);
+    settle2 = setTimeout(() => { if (duel && location.hash === routed) location.replace(hashOf(duel)); }, 220);
   }, { passive: true });
   new ResizeObserver(() => { width = wide(s); if (duel && width) placeSides(); }).observe(s);
   s.addEventListener("click", e => {

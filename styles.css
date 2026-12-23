@@ -18,9 +18,9 @@
 :root[data-theme=light] { color-scheme: light; }
 
 * { box-sizing: border-box; min-width: 0; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; transition: background-color .45s; }
 body {
-  margin: 0; background: var(--bg); color: var(--ink); overflow-x: clip;
+  margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); overflow-x: clip;
   font: 16px/1.4 "Instrument Sans", -apple-system, "Helvetica Neue", sans-serif; -webkit-tap-highlight-color: transparent;
 }
 [hidden] { display: none !important; }
@@ -40,7 +40,7 @@ html:not(.keys) :focus-visible { outline: none; }
 
 /* Opening wall */
 .top {
-  position: relative; overflow: hidden; overflow: clip; padding: calc(var(--big) + var(--t)) 0 0; background: linear-gradient(var(--bg) var(--t), transparent calc(var(--t) + 84px)) var(--bg); transition: background-color .45s;
+  position: relative; overflow: hidden; overflow: clip; padding: calc(var(--big) + var(--t)) 0 0; background: var(--bg); transition: background-color .45s;
 }
 .top[data-tint=color] { background-color: oklch(var(--hl) calc(var(--c) * var(--hc)) var(--h)); }
 .top[data-tint=dip] { background-color: oklch(var(--hl) calc(pow(var(--c), .6) * var(--hc) * 1.9) var(--h)); }
@@ -58,13 +58,12 @@ nav, .pager, .tools .search, .tool, :is(#sheet, #duel) .sheetbar button {
 }
 @media (prefers-reduced-transparency: reduce) { nav, .pager, .tools .search, .tool, :is(#sheet, #duel) .sheetbar button { background: var(--bg); } }
 h1 { margin: 0; font-size: clamp(58px, 11vw, 124px); line-height: .84; font-weight: 600; font-stretch: 84%; letter-spacing: -.055em; margin-left: -.04em; }
-#wall { grid-column: 1 / -1; display: flex; justify-content: center; margin: 0 -40px -42px; }
+#wall { grid-column: 1 / -1; display: flex; justify-content: center; margin: 0 -40px 4px; }
 #wall a { flex: 0 0 auto; width: clamp(172px, 21vw, 270px); margin: 0 -14px; transition: transform .35s cubic-bezier(.32, .72, 0, 1); }
 #wall a:nth-child(even) { margin-top: 26px; }
 #wall img { width: 100%; height: auto; }
 #wall a:focus-visible { outline-offset: -20px; }
 @media (hover: hover) { #wall a:hover { transform: translateY(-12px); } }
-.top:not([data-tint=color]) #wall { -webkit-mask-image: linear-gradient(#000 48%, transparent 76%); mask-image: linear-gradient(#000 48%, transparent 76%); }
 body:not([data-view=tiles]) #wall { display: none; }
 nav {
   position: fixed; z-index: 6; left: 50%; bottom: calc(14px + var(--b)); transform: translateX(-50%); display: flex; padding: 5px;
@@ -78,7 +77,7 @@ nav a[aria-current] { font-weight: 650; }
 @media (min-width: 700px) {
   :root { --big: calc(clamp(58px, 11vw, 124px) * .84 + 34px); }
   nav a { padding: 0 22px; }
-  #wall { margin: -8px -60px -56px; }
+  #wall { margin: -8px -60px 4px; }
 }
 
 /* Colours */
@@ -91,9 +90,6 @@ nav a[aria-current] { font-weight: 650; }
 /* Search and filters */
 .tools { position: sticky; top: var(--t); z-index: 4; display: flex; gap: 8px; padding: 12px var(--r) 10px var(--l); pointer-events: none; }
 .tools > * { pointer-events: auto; }
-/* Tiles melt into the clock area instead of being cut off by it. */
-.tools::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--t)) 0 0; background: linear-gradient(var(--bg) var(--t), transparent); opacity: 0; transition: opacity .25s; }
-.tools.stuck::before { opacity: 1; }
 .search { position: relative; display: block; margin: 0 var(--r) 0 var(--l); }
 .search svg { position: absolute; left: 0; top: 14px; pointer-events: none; }
 #q { width: 100%; height: 48px; padding: 0 14px 0 44px; border: 0; border-radius: 24px; background: var(--fill); font-size: 17px; appearance: none; -webkit-appearance: none; outline-offset: 0; }
@@ -465,8 +461,7 @@ body[data-view=glazes] #sidebyside { display: inline-flex; }
 .clays [aria-pressed=true] .dot { box-shadow: var(--bead), 0 0 0 3px var(--field), 0 0 0 5.5px var(--ink); }
 .main { box-shadow: 0 8px 18px -8px rgb(0 0 0 / .5); }
 @supports (animation-timeline: scroll()) {
-  #wall a { animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 340px; }
-  #wall a:nth-child(even) { --drift: 64px; }
+  #wall a:nth-child(even) { animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 300px; }
 }
-@keyframes drift { to { translate: 0 var(--drift, 26px); } }
+@keyframes drift { to { translate: 0 -24px; } }
 @media (max-width: 359px) { #dip-clay span { font-size: 12px; letter-spacing: -.03em; } }
